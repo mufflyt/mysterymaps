@@ -1,5 +1,53 @@
 # mysterymaps (development version)
 
+## Changed: Census geocoding now delegates to `mysterycall`
+
+* `mysterymaps_geocode(provider = "census")` (the default) now calls
+  `mysterycall::mysterycall_geocode_address()` instead of its own copy of the
+  Census batch client. The signature and the returned `latitude` /
+  `longitude` columns are unchanged. Differences you may see:
+  * Addresses the Census batch cannot match are retried one at a time
+    against OpenStreetMap Nominatim and then ArcGIS, so fewer rows come back
+    `NA`, and a large unmatched set is slow (about one request per second).
+  * A Census HTTP failure (for example a 500) is no longer retried three
+    times and then raised as an error. mysterycall treats it as "no match",
+    so the batch falls through to the per-address fallback and anything
+    still unmatched is `NA`.
+  * A dropped row in the Census response no longer errors ("missing id");
+    mysterycall matches results back by id, so only the dropped address is
+    `NA` and no coordinate is misassigned.
+  * The request uses the `geographies` endpoint with vintage
+    `Census2020_<suffix>` derived from `census_benchmark`.
+  * `httr2` and `curl` are no longer needed for Census geocoding (mysterycall
+    uses `httr`).
+* If mysterycall ever returns no `geo_lat` / `geo_long` columns,
+  `mysterymaps_geocode()` now errors naming the columns it got.
+
+## Bug fixes: state choropleths
+
+* `mysterymaps_map_acceptance_rate()` now refuses two rows for the same state
+  (including `"CO"` plus `"Colorado"`). Both rows used to be merged onto the
+  polygon, doubling its vertices with conflicting fills.
+* `mysterymaps_map_acceptance_rate()` now errors on zero-row input (it drew
+  an empty map), on a character / factor / logical `rate_col` (a cryptic
+  "non-numeric argument" error, or a silent all-`NA` map for factors), and on
+  a non-string `region_col` / `rate_col`.
+* `mysterymaps_geographic_map(include_alaska_hawaii = FALSE)` now filters
+  Alaska and Hawaii by their standardised abbreviation, so `" AK "` is
+  dropped like `"AK"` instead of reaching the basemap warning.
+* Documentation for both functions now describes the mufflyaccess-based state
+  handling: DC is mapped; Puerto Rico and other territories are recognised
+  but dropped with a warning because the `maps` basemap cannot draw them.
+
+## Tests and documentation
+
+* New adversarial suites for `mysterymaps_geographic_map()`,
+  `mysterymaps_map_acceptance_rate()` and the Census path of
+  `mysterymaps_geocode()`, including a DC regression test.
+* New vignettes, one per function: "State acceptance-rate maps",
+  "Pre-computed state rates" and "Geocoding clinic addresses". All build
+  offline.
+
 ## Bug fixes: 4 more silent-corruption and cryptic-error bugs found by adversarial testing
 
 A further round of at least 10 deliberately malformed and boundary-case

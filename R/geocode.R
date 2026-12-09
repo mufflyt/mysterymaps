@@ -5,7 +5,10 @@
 #' columns. Optionally writes the result to `output_file_path`.
 #'
 #' By default, addresses are geocoded with the free, keyless **US Census
-#' Bureau Geocoding Services API** (`provider = "census"`). Pass
+#' Bureau Geocoding Services API** (`provider = "census"`), via
+#' [mysterycall::mysterycall_geocode_address()], which retries addresses the
+#' Census batch cannot match against OpenStreetMap Nominatim (then ArcGIS).
+#' Pass
 #' `provider = "google"` and a `google_maps_api_key` to geocode with
 #' `ggmap::geocode()` instead (useful for non-US addresses, which the Census
 #' API cannot handle).
@@ -49,11 +52,12 @@
 #'   backup if the file already exists).
 #'
 #' @section Requirements:
-#'   \strong{`provider = "census"` (default):} Requires the `httr2` and
-#'   `curl` packages (listed in `Suggests`). No API key is needed. The Census
-#'   Bureau batch geocoder only covers addresses in the United States; rows
-#'   it cannot match (including non-US addresses) are returned with `NA`
-#'   coordinates the same way a failed Google lookup would be.
+#'   \strong{`provider = "census"` (default):} Delegates to
+#'   [mysterycall::mysterycall_geocode_address()] (`mysterycall` is in
+#'   `Imports`). No API key is needed. Rows the Census batch cannot match are
+#'   retried one at a time against Nominatim/ArcGIS; rows no service matches
+#'   are returned with `NA` coordinates. A Census HTTP failure is not an error:
+#'   the affected batch falls through to the per-address fallback.
 #'
 #'   \strong{`provider = "google"`:} Requires the `ggmap` package (listed in
 #'   `Suggests`, not `Imports`) and a Google Maps Platform API key with the
@@ -96,6 +100,7 @@
 #' @importFrom dplyr left_join distinct mutate
 #' @importFrom tibble tibble
 #' @importFrom stats complete.cases
+#' @importFrom mysterycall mysterycall_geocode_address
 #'
 mysterymaps_geocode <- function(file_path, google_maps_api_key = NULL,
                                      provider = c("census", "google"),
@@ -173,7 +178,8 @@ mysterymaps_geocode <- function(file_path, google_maps_api_key = NULL,
         if (identical(provider, "google")) {
           ggmap::geocode(unique_add$address, key = google_maps_api_key)
         } else {
-          mysterymaps_census_geocode(unique_add$address, benchmark = census_benchmark)
+          mysterymaps_census_geocode(unique_add$address, benchmark = census_benchmark,
+                                     quiet = quiet)
         }
       }, error = function(e) e)
 
@@ -275,134 +281,34 @@ mysterymaps_geocode <- function(file_path, google_maps_api_key = NULL,
   data
 }
 
-#' Geocode a vector of addresses with the Census Bureau batch geocoder
+#' Geocode a vector of addresses via mysterycall's Census batch geocoder
 #'
-#' Internal helper for [mysterymaps_geocode()]. Splits `addresses` into
-#' batches of at most `mysterymaps_census_batch_limit()` addresses, submits
-#' each batch to the Census Bureau's address batch geocoder, and returns
-#' coordinates in the same order as `addresses`.
+#' Internal helper for [mysterymaps_geocode()]. Delegates to
+#' [mysterycall::mysterycall_geocode_address()] (Census batch geocoder, with
+#' its Nominatim/ArcGIS fallback for unmatched rows) and maps its `geo_lat` /
+#' `geo_long` columns back to the `lat` / `lon` contract used here.
 #'
-#' @param addresses Character vector of addresses.
+#' @param addresses Character vector of one-line addresses.
 #' @param benchmark Character. The Census Bureau benchmark to geocode against.
+#' @param quiet Logical; suppresses mysterycall's progress messages.
 #'
 #' @return A tibble with `lat` and `lon` numeric columns, one row per element
 #'   of `addresses`, in the same order. Unmatched addresses get `NA`.
 #' @keywords internal
 #' @noRd
-mysterymaps_census_geocode <- function(addresses, benchmark) {
-  if (!requireNamespace("httr2", quietly = TRUE)) {
-    stop("Package 'httr2' is required to geocode with provider = \"census\".", call. = FALSE)
+mysterymaps_census_geocode <- function(addresses, benchmark, quiet = FALSE) {
+  # One-line addresses go in the street column, as the batch API allows.
+  input <- data.frame(street = addresses, city = NA_character_,
+                      state = NA_character_, zip = NA_character_,
+                      stringsAsFactors = FALSE)
+  res <- mysterycall_geocode_address(
+    input, benchmark = benchmark,
+    # The vintage must belong to the benchmark ("<x>_Current" for "Public_AR_Current").
+    vintage = paste0("Census2020_", sub("^Public_AR_", "", benchmark)),
+    verbose = !isTRUE(quiet))
+  if (!all(c("geo_lat", "geo_long") %in% names(res))) {
+    stop("mysterycall_geocode_address() returned no geo_lat/geo_long columns; ",
+         "got: ", paste(names(res), collapse = ", "), call. = FALSE)
   }
-  if (!requireNamespace("curl", quietly = TRUE)) {
-    stop("Package 'curl' is required to geocode with provider = \"census\".", call. = FALSE)
-  }
-
-  n <- length(addresses)
-  lat <- rep(NA_real_, n)
-  lon <- rep(NA_real_, n)
-
-  batch_limit <- mysterymaps_census_batch_limit()
-  chunk_starts <- seq.int(1L, n, by = batch_limit)
-  for (start in chunk_starts) {
-    end <- min(start + batch_limit - 1L, n)
-    idx <- seq.int(start, end)
-    chunk <- mysterymaps_census_geocode_chunk(addresses[idx], benchmark = benchmark)
-    lat[idx] <- chunk$lat
-    lon[idx] <- chunk$lon
-  }
-
-  tibble::tibble(lat = lat, lon = lon)
-}
-
-#' Maximum number of addresses the Census batch geocoder accepts per request
-#' @keywords internal
-#' @noRd
-mysterymaps_census_batch_limit <- function() 10000L
-
-#' Submit one batch of addresses to the Census Bureau geocoder
-#'
-#' @param addresses Character vector of at most
-#'   `mysterymaps_census_batch_limit()` addresses.
-#' @param benchmark Character. The Census Bureau benchmark to geocode against.
-#'
-#' @return A tibble with `lat` and `lon` numeric columns, one row per element
-#'   of `addresses`, in the same order.
-#' @keywords internal
-#' @noRd
-mysterymaps_census_geocode_chunk <- function(addresses, benchmark) {
-  csv_path <- tempfile(fileext = ".csv")
-  on.exit(unlink(csv_path), add = TRUE)
-
-  batch_df <- data.frame(
-    id = seq_along(addresses),
-    street = addresses,
-    city = NA_character_,
-    state = NA_character_,
-    zip = NA_character_,
-    stringsAsFactors = FALSE
-  )
-  utils::write.table(batch_df, csv_path, sep = ",", col.names = FALSE,
-                      row.names = FALSE, na = "", qmethod = "double")
-
-  resp <- mysterymaps_census_batch_request(csv_path, benchmark = benchmark)
-  if (resp$status != 200) {
-    stop(sprintf("Census geocoding request failed with HTTP %d.", resp$status), call. = FALSE)
-  }
-
-  result_cols <- c("id", "input_address", "match_status", "match_type",
-                    "matched_address", "coordinates", "tigerline_id", "side")
-  parsed <- utils::read.csv(text = resp$body, header = FALSE, col.names = result_cols,
-                             fill = TRUE, stringsAsFactors = FALSE)
-  parsed <- parsed[order(as.integer(parsed$id)), , drop = FALSE]
-
-  # The batch endpoint is documented to return exactly one row per submitted
-  # id (even a non-match comes back as a "No_Match" row with empty
-  # coordinates); a malformed address breaking the API's CSV parsing can
-  # still drop a row entirely. Without this check, mysterymaps_census_geocode()'s
-  # `lat[idx] <- chunk$lat` recycles a short result vector across the
-  # remaining positions -- silently handing every LATER address in the chunk
-  # the coordinates of an EARLIER one, rather than leaving the dropped
-  # address's own coordinates NA.
-  if (nrow(parsed) != length(addresses)) {
-    missing_ids <- setdiff(seq_along(addresses), as.integer(parsed$id))
-    stop(sprintf(paste0(
-      "Census geocoder returned %d row(s) for %d submitted address(es); ",
-      "missing id%s: %s. Assigning results positionally from here would ",
-      "silently give later addresses the coordinates of earlier ones."),
-      nrow(parsed), length(addresses),
-      if (length(missing_ids) == 1L) "" else "s",
-      paste(utils::head(missing_ids, 10L), collapse = ", ")), call. = FALSE)
-  }
-
-  lonlat <- strsplit(parsed$coordinates, ",")
-  lon <- vapply(lonlat, function(x) if (length(x) == 2) as.numeric(x[[1]]) else NA_real_, numeric(1))
-  lat <- vapply(lonlat, function(x) if (length(x) == 2) as.numeric(x[[2]]) else NA_real_, numeric(1))
-
-  tibble::tibble(lat = lat, lon = lon)
-}
-
-#' Perform the HTTP POST to the Census Bureau address batch endpoint
-#'
-#' Isolated in its own function so tests can mock the network call.
-#'
-#' @param csv_path Path to the batch CSV file (no header; columns id, street,
-#'   city, state, zip).
-#' @param benchmark Character. The Census Bureau benchmark to geocode against.
-#' @param timeout_sec Request timeout in seconds.
-#'
-#' @return A list with `status` (integer HTTP status) and `body` (character,
-#'   the raw CSV response text).
-#' @keywords internal
-#' @noRd
-mysterymaps_census_batch_request <- function(csv_path, benchmark, timeout_sec = 120) {
-  resp <- httr2::request("https://geocoding.geo.census.gov/geocoder/locations/addressbatch") |>
-    httr2::req_body_multipart(
-      addressFile = curl::form_file(csv_path),
-      benchmark = benchmark
-    ) |>
-    httr2::req_timeout(timeout_sec) |>
-    httr2::req_error(is_error = function(resp) FALSE) |>
-    httr2::req_perform()
-
-  list(status = httr2::resp_status(resp), body = httr2::resp_body_string(resp))
+  tibble::tibble(lat = as.numeric(res$geo_lat), lon = as.numeric(res$geo_long))
 }

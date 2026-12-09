@@ -1,6 +1,6 @@
 # Geocoding calls either the Census Bureau's free batch geocoder (the
 # default) or the Google Maps API (opt-in via provider = "google"), so
-# nothing here touches the network. What is tested is the file reading, the
+# nothing here touches the network except one skip_if_offline() live test. What is tested is the file reading, the
 # retry-and-give-up behaviour, and the row-alignment guard -- which is the
 # one that matters, because a geocoder that returns the wrong NUMBER of rows
 # silently attaches each coordinate to the wrong address.
@@ -24,28 +24,17 @@ mock_ggmap <- function(geocode) {
     .env = parent.frame())
 }
 
-# Builds a Census batch-geocoder response body (no header row) for the given
-# addresses. `matched` controls, per address, whether the row reports a match
-# (with coordinates) or no match (Census omits the trailing fields entirely).
-census_response_body <- function(addresses, matched = rep(TRUE, length(addresses)),
-                                  lon = -100 - seq_along(addresses),
-                                  lat = 40 + seq_along(addresses)) {
-  rows <- vapply(seq_along(addresses), function(i) {
-    if (isTRUE(matched[[i]])) {
-      sprintf('%d,"%s",Match,Exact,"%s","%s,%s",12345,L',
-              i, addresses[[i]], addresses[[i]],
-              lon[[i]], lat[[i]])
-    } else {
-      sprintf('%d,"%s",No_Match', i, addresses[[i]])
-    }
-  }, character(1))
-  paste(rows, collapse = "\n")
-}
-
-mock_census <- function(status = 200L, body) {
+# The Census path delegates to mysterycall::mysterycall_geocode_address(),
+# imported into the mysterymaps namespace, so it is mocked there. The fake
+# mimics mysterycall's contract: the input rows plus geo_lat / geo_long.
+mock_census <- function(lat = NULL, lon = NULL, capture = NULL) {
   local_mocked_bindings(
-    mysterymaps_census_batch_request = function(csv_path, benchmark, timeout_sec = 120) {
-      list(status = status, body = body)
+    mysterycall_geocode_address = function(data, ...) {
+      if (is.environment(capture)) capture$args <- list(data = data, ...)
+      n <- nrow(data)
+      data$geo_lat  <- if (is.null(lat)) 40 + seq_len(n) else lat
+      data$geo_long <- if (is.null(lon)) -100 - seq_len(n) else lon
+      data
     },
     .env = parent.frame())
 }
@@ -75,6 +64,7 @@ test_that("a file with no address column is refused", {
 })
 
 test_that("provider = 'google' without a key is refused", {
+  skip_if_not_installed("ggmap")
   dir <- withr::local_tempdir()
   expect_error(mysterymaps_geocode(write_addresses(dir), provider = "google"),
                "google_maps_api_key is required")
@@ -84,7 +74,7 @@ test_that("provider = 'google' without a key is refused", {
 
 test_that("census is the default provider and needs no API key", {
   dir <- withr::local_tempdir()
-  mock_census(body = census_response_body(c("1 A St", "2 B Ave")))
+  mock_census()
 
   out <- suppressMessages(mysterymaps_geocode(write_addresses(dir)))
   expect_true(all(c("latitude", "longitude") %in% names(out)))
@@ -92,9 +82,35 @@ test_that("census is the default provider and needs no API key", {
   expect_false(anyNA(out$latitude))
 })
 
+test_that("mysterycall's geo_lat/geo_long map to latitude/longitude in order", {
+  dir <- withr::local_tempdir()
+  mock_census(lat = c(39.7, 40.1), lon = c(-104.9, -105.2))
+
+  out <- suppressMessages(mysterymaps_geocode(write_addresses(dir)))
+  expect_equal(out$latitude[out$address == "1 A St"], 39.7)
+  expect_equal(out$longitude[out$address == "1 A St"], -104.9)
+  expect_equal(out$latitude[out$address == "2 B Ave"], 40.1)
+  expect_equal(out$longitude[out$address == "2 B Ave"], -105.2)
+  expect_false(any(c("geo_lat", "geo_long", "street") %in% names(out)))
+})
+
+test_that("the address, benchmark and matching vintage reach mysterycall", {
+  dir <- withr::local_tempdir()
+  cap <- new.env()
+  mock_census(capture = cap)
+
+  suppressMessages(mysterymaps_geocode(write_addresses(dir),
+                                       census_benchmark = "Public_AR_Census2020",
+                                       quiet = TRUE))
+  expect_equal(cap$args$data$street, c("1 A St", "2 B Ave"))
+  expect_equal(cap$args$benchmark, "Public_AR_Census2020")
+  expect_equal(cap$args$vintage, "Census2020_Census2020")
+  expect_false(cap$args$verbose)
+})
+
 test_that("unmatched census rows yield NA coordinates without erroring", {
   dir <- withr::local_tempdir()
-  mock_census(body = census_response_body(c("1 A St", "nowhere"), matched = c(TRUE, FALSE)))
+  mock_census(lat = c(41, NA), lon = c(-101, NA))
 
   out <- suppressMessages(mysterymaps_geocode(write_addresses(dir, addresses = c("1 A St", "nowhere"))))
   expect_equal(nrow(out), 2L)
@@ -102,29 +118,10 @@ test_that("unmatched census rows yield NA coordinates without erroring", {
   expect_true(is.na(out$latitude[out$address == "nowhere"]))
 })
 
-test_that("SABOTEUR: a census response with a dropped row errors instead of misaligning later addresses", {
-  # The batch endpoint is documented to return one row per submitted id (even
-  # a non-match comes back as "No_Match"). If a row is dropped entirely --
-  # simulated here by a response body missing id 2 of 3 -- the row-count
-  # guard must catch it; without it, lat[idx] <- chunk$lat recycles the short
-  # result vector, silently giving address 3 address 1's coordinates.
+test_that("an error from mysterycall triggers the retry-then-fail path", {
   dir <- withr::local_tempdir()
-  body <- paste(
-    '1,"1 A St",Match,Exact,"1 A St","-100,41",12345,L',
-    '3,"3 C Blvd",Match,Exact,"3 C Blvd","-102,43",12345,L',
-    sep = "\n")
-  mock_census(body = body)
-  local_mocked_bindings(Sys.sleep = function(...) invisible(NULL), .package = "base")
-
-  expect_error(
-    suppressMessages(mysterymaps_geocode(
-      write_addresses(dir, addresses = c("1 A St", "2 B Ave", "3 C Blvd")))),
-    "missing id")
-})
-
-test_that("a non-200 census response triggers the retry-then-fail path", {
-  dir <- withr::local_tempdir()
-  mock_census(status = 500L, body = "")
+  local_mocked_bindings(
+    mysterycall_geocode_address = function(...) stop("HTTP 500"))
   local_mocked_bindings(Sys.sleep = function(...) invisible(NULL), .package = "base")
 
   expect_error(
@@ -132,16 +129,14 @@ test_that("a non-200 census response triggers the retry-then-fail path", {
     "failed after 3 attempts")
 })
 
-test_that("httr2 is named in the error when it is not installed", {
+test_that("live: a real address geocodes through mysterycall", {
+  skip_on_cran()
+  skip_if_offline("geocoding.geo.census.gov")
   dir <- withr::local_tempdir()
-  local_mocked_bindings(
-    requireNamespace = function(package, ...) !identical(package, "httr2"),
-    .package = "base")
-  local_mocked_bindings(Sys.sleep = function(...) invisible(NULL), .package = "base")
-
-  expect_error(
-    suppressMessages(mysterymaps_geocode(write_addresses(dir))),
-    "'httr2' is required")
+  out <- suppressMessages(mysterymaps_geocode(
+    write_addresses(dir, addresses = "1600 Pennsylvania Ave NW, Washington, DC 20500"),
+    quiet = TRUE))
+  expect_lt(abs(out$latitude - 38.898), 0.01)
 })
 
 # --- Google provider (opt-in) --------------------------------------------

@@ -72,7 +72,10 @@ importFrom(grDevices,rainbow)
 importFrom(janitor,clean_names)
 importFrom(magrittr,"%>%")
 importFrom(methods,is)
-importFrom(mysterycall,mysterycall_save_plot)
+importFrom(mysterycall,
+  mysterycall_geocode_address,
+  mysterycall_save_plot
+)
 importFrom(readr,
   read_csv,
   write_csv,

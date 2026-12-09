@@ -73,18 +73,22 @@ columns. Optionally writes the result to \code{output_file_path}.
 }
 \details{
 By default, addresses are geocoded with the free, keyless \strong{US Census
-Bureau Geocoding Services API} (\code{provider = "census"}). Pass
+Bureau Geocoding Services API} (\code{provider = "census"}), via
+\code{\link[mysterycall:mysterycall_geocode_address]{mysterycall::mysterycall_geocode_address()}}, which retries addresses the
+Census batch cannot match against OpenStreetMap Nominatim (then ArcGIS).
+Pass
 \code{provider = "google"} and a \code{google_maps_api_key} to geocode with
 \code{ggmap::geocode()} instead (useful for non-US addresses, which the Census
 API cannot handle).
 }
 \section{Requirements}{
 
-\strong{\code{provider = "census"} (default):} Requires the \code{httr2} and
-\code{curl} packages (listed in \code{Suggests}). No API key is needed. The Census
-Bureau batch geocoder only covers addresses in the United States; rows
-it cannot match (including non-US addresses) are returned with \code{NA}
-coordinates the same way a failed Google lookup would be.
+\strong{\code{provider = "census"} (default):} Delegates to
+\code{\link[mysterycall:mysterycall_geocode_address]{mysterycall::mysterycall_geocode_address()}} (\code{mysterycall} is in
+\code{Imports}). No API key is needed. Rows the Census batch cannot match are
+retried one at a time against Nominatim/ArcGIS; rows no service matches
+are returned with \code{NA} coordinates. A Census HTTP failure is not an error:
+the affected batch falls through to the per-address fallback.
 
 \strong{\code{provider = "google"}:} Requires the \code{ggmap} package (listed in
 \code{Suggests}, not \code{Imports}) and a Google Maps Platform API key with the

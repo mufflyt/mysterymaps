@@ -12,9 +12,16 @@ NULL
 #'   `rate_col`.
 #' @param region_col Character scalar. Name of the column that identifies
 #'   regions. For `region_type = "state"` this can be full state names
-#'   (e.g. `"Colorado"`) or standard two-letter abbreviations (e.g. `"CO"`).
+#'   (e.g. `"Colorado"`) or standard two-letter abbreviations (e.g. `"CO"`),
+#'   normalised with [mufflyaccess::standardize_state_name()]. DC is mapped;
+#'   Puerto Rico, other territories, Alaska and Hawaii are not on the state
+#'   basemap and are dropped with a warning; non-state values are an error.
+#'   Each state may appear in only one row (`"CO"` and `"Colorado"` count as
+#'   the same state); duplicates are an error. Rows with a missing region are
+#'   ignored.
 #' @param rate_col Character scalar. Name of a numeric column with acceptance
-#'   rates between 0 and 1. Values are multiplied by 100 for display.
+#'   rates between 0 and 1 (a character or factor column is an error).
+#'   Values are multiplied by 100 for display.
 #' @param region_type Character scalar. Either `"state"` (default) or `"hrr"`.
 #'   `"hrr"` immediately raises an error with instructions to use the sf-based
 #'   workflow.
@@ -122,6 +129,11 @@ mysterymaps_map_acceptance_rate <- function(data,
   if (!is.data.frame(data)) {
     stop("`data` must be a data frame.", call. = FALSE)
   }
+  checkmate::assert_string(region_col)
+  checkmate::assert_string(rate_col)
+  if (nrow(data) == 0L) {
+    stop("`data` has no rows; there is nothing to map.", call. = FALSE)
+  }
   if (!region_col %in% names(data)) {
     stop(sprintf("Column '%s' not found in `data`.", region_col), call. = FALSE)
   }
@@ -142,6 +154,19 @@ mysterymaps_map_acceptance_rate <- function(data,
   # used to live here silently dropped every row that did not match whatever
   # format the first row happened to use, and DC never matched at all.
   work$region_join <- .mm_state_regions_lower(work$region_raw)
+  if (!is.numeric(work$rate_raw)) {
+    stop(sprintf("Column '%s' must be numeric, not %s.", rate_col,
+                 class(work$rate_raw)[[1L]]), call. = FALSE)
+  }
+  # Two rows for one state ("CO" and "Colorado") would each be merged onto the
+  # polygon, doubling its vertices with conflicting fills. Refuse, do not guess.
+  dup <- unique(work$region_join[!is.na(work$region_join) &
+                                   duplicated(work$region_join)])
+  if (length(dup)) {
+    stop(sprintf(
+      "%d state(s) appear in more than one row (one rate per state expected): %s",
+      length(dup), paste(utils::head(dup, 10L), collapse = ", ")), call. = FALSE)
+  }
   work$rate_pct    <- work$rate_raw * 100
 
   # ---- Fetch state map data --------------------------------------------------
