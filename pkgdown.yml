@@ -3,7 +3,10 @@ pkgdown: 2.2.1
 pkgdown_sha: ~
 articles:
   canonical-functions: canonical-functions.html
-last_built: 2026-10-19T02:13Z
+  geocode: geocode.html
+  geographic-map: geographic-map.html
+  map-acceptance-rate: map-acceptance-rate.html
+last_built: 2026-12-11T03:26Z
 urls:
   reference: https://mufflyt.github.io/mysterymaps/reference
   article: https://mufflyt.github.io/mysterymaps/articles

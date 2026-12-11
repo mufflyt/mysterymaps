@@ -44,7 +44,11 @@ mysterymaps_flow_map(
 - time_label:
 
   `character(1)`: full-word legend title for `time_var`. Default
-  `"Driving Time in Minutes"`.
+  `"Driving Time in Minutes"`. Ignored when `routes[[time_var]]` carries
+  a `"distance_method"` attribute: the title then comes from
+  [`mysterymaps_distance_label()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_distance_label.md),
+  and a tag other than `"drive_time"` is an error (a straight-line
+  distance must not be labelled as drive time).
 
 - origin_points, destination_points:
 
@@ -99,6 +103,7 @@ Other mapping:
 [`mysterymaps_clear_isochrone_cache()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_clear_isochrone_cache.md),
 [`mysterymaps_count_points_in_polygons()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_count_points_in_polygons.md),
 [`mysterymaps_create_isochrones()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_create_isochrones.md),
+[`mysterymaps_distance_label()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_distance_label.md),
 [`mysterymaps_hrr_maps()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_hrr_maps.md),
 [`mysterymaps_isochrones_for_df()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_isochrones_for_df.md),
 [`mysterymaps_jitter_points()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_jitter_points.md),

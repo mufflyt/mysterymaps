@@ -100,6 +100,9 @@ ggplot2 output.
 - [`mysterymaps_flow_map()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_flow_map.md)
   : Routed drive-time flow map
 
+- [`mysterymaps_distance_label()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_distance_label.md)
+  : Legend title for a distance or travel-time column
+
 - [`mysterymaps_rate_choropleth_map()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_rate_choropleth_map.md)
   : Rate choropleth map (numerator per denominator)
 
@@ -117,6 +120,8 @@ Binning points onto a grid, areal interpolation.
   : Hex-bin point counts over any study-area boundary
 - [`mysterymaps_hex_bin_rate()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_hex_bin_rate.md)
   : Hex-bin a rate (point count per areal-interpolated denominator)
+- [`mysterymaps_hex_access_maps()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_hex_access_maps.md)
+  : Create population-weighted hexagonal accessibility maps
 - [`mysterymaps_count_points_in_polygons()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_count_points_in_polygons.md)
   : Count points falling within each polygon of a layer
 - [`mysterymaps_aggregate_values_to_polygons()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_aggregate_values_to_polygons.md)
@@ -140,5 +145,7 @@ Binning points onto a grid, areal interpolation.
   : Clear the isochrone memoization cache
 - [`mysterymaps_geocode()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_geocode.md)
   : Geocode unique addresses from a file
+- [`mysterymaps_geocode_qc()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_geocode_qc.md)
+  : Geocoding quality report
 - [`MYSTERYMAPS_ISOCHRONE_BANDS_MINUTES`](https://mufflyt.github.io/mysterymaps/reference/MYSTERYMAPS_ISOCHRONE_BANDS_MINUTES.md)
   : Default isochrone drive-time bands, in minutes

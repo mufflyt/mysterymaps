@@ -87,8 +87,11 @@ midwives_per_1k <- ifelse(!is.na(births) & births >= 50,
 midwives_per_1k <- safe_rate(n_midwives, births, multiplier = 1000, digits = 2)
 ```
 
-`safe_divide()`, `safe_rate()`, `safe_ratio()`, `safe_percent()` all
-handle the zero denominator, the `NA`, and the `Inf` that
+[`safe_divide()`](https://mufflyt.github.io/mufflyaccess/reference/safe_divide.html),
+[`safe_rate()`](https://mufflyt.github.io/mufflyaccess/reference/safe_rate.html),
+[`safe_ratio()`](https://mufflyt.github.io/mufflyaccess/reference/safe_ratio.html),
+[`safe_percent()`](https://mufflyt.github.io/mufflyaccess/reference/safe_percent.html)
+all handle the zero denominator, the `NA`, and the `Inf` that
 [`round()`](https://rdrr.io/r/base/Round.html) will happily carry into a
 published table. `safe_divide(on_zero = "error")` turns a silent `NA`
 into a loud failure where that is what you want.

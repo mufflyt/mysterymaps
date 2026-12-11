@@ -144,14 +144,14 @@ Print or assign the return value to display the map.
 
 ## State identifier format
 
-The function detects whether `state_col` contains abbreviations or full
-names by sampling the first non-missing value. When the value is two
-characters or fewer it is treated as an abbreviation and looked up in
-[datasets::state.abb](https://rdrr.io/r/datasets/state.html) /
-[datasets::state.name](https://rdrr.io/r/datasets/state.html). Longer
-values are lower-cased and joined directly to the map polygon data. DC
-and US territories are not present in the built-in datasets and will
-appear as no-data states.
+Each row is normalised independently through
+[`mufflyaccess::standardize_state_name()`](https://mufflyt.github.io/mufflyaccess/reference/standardize_state_name.html),
+so abbreviations (any case), full names and mixed columns all work. The
+District of Columbia (`"DC"` or `"District of Columbia"`) is a mapped
+region. Puerto Rico and other territories are recognised but the `maps`
+state basemap cannot draw them, so they are dropped with a warning
+naming them; Alaska and Hawaii are handled by `include_alaska_hawaii`.
+Values that are not a US state at all are an error.
 
 ## Outcome aggregation
 

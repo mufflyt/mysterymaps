@@ -16,6 +16,7 @@ mysterymaps_geocode(
   failed_output_path = NULL,
   notify = TRUE,
   quiet = getOption("mysterycall.quiet", FALSE),
+  min_match_rate = 0.9,
   tracker = NULL,
   tracker_step = "Geocoding"
 )
@@ -65,6 +66,11 @@ mysterymaps_geocode(
   Logical flag controlling log verbosity. Defaults to the package
   quiet-mode option.
 
+- min_match_rate:
+
+  `numeric(1)` in `[0, 1]`: a warning is raised when the share of unique
+  addresses that geocoded falls below this. Default `0.9`.
+
 - tracker:
 
   Optional progress tracker created with
@@ -93,26 +99,35 @@ numeric columns:
   Numeric. Geographic longitude in decimal degrees (WGS 84). `NA` for
   addresses that failed geocoding after all retries.
 
-Side effects: when `output_file_path` is non-`NULL`, the enriched data
-frame is written as CSV; when `failed_output_path` is non-`NULL`, rows
-that could not be geocoded are written separately (with a timestamped
-backup if the file already exists).
+The result carries `attr(x, "geocode_qc")`, the
+[`mysterymaps_geocode_qc()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_geocode_qc.md)
+report on `latitude` / `longitude` keyed by `address`, so unmatched,
+out-of-range and centroid-fallback rows stay visible. Side effects: when
+`output_file_path` is non-`NULL`, the enriched data frame is written as
+CSV; when `failed_output_path` is non-`NULL`, rows that could not be
+geocoded are written separately (with a timestamped backup if the file
+already exists).
 
 ## Details
 
 By default, addresses are geocoded with the free, keyless **US Census
-Bureau Geocoding Services API** (`provider = "census"`). Pass
-`provider = "google"` and a `google_maps_api_key` to geocode with
+Bureau Geocoding Services API** (`provider = "census"`), via
+[`mysterycall::mysterycall_geocode_address()`](https://mufflyt.github.io/mysterycall/reference/mysterycall_geocode_address.html),
+which retries addresses the Census batch cannot match against
+OpenStreetMap Nominatim (then ArcGIS). Pass `provider = "google"` and a
+`google_maps_api_key` to geocode with
 [`ggmap::geocode()`](https://rdrr.io/pkg/ggmap/man/geocode.html) instead
 (useful for non-US addresses, which the Census API cannot handle).
 
 ## Requirements
 
-**`provider = "census"` (default):** Requires the `httr2` and `curl`
-packages (listed in `Suggests`). No API key is needed. The Census Bureau
-batch geocoder only covers addresses in the United States; rows it
-cannot match (including non-US addresses) are returned with `NA`
-coordinates the same way a failed Google lookup would be.
+**`provider = "census"` (default):** Delegates to
+[`mysterycall::mysterycall_geocode_address()`](https://mufflyt.github.io/mysterycall/reference/mysterycall_geocode_address.html)
+(`mysterycall` is in `Imports`). No API key is needed. Rows the Census
+batch cannot match are retried one at a time against Nominatim/ArcGIS;
+rows no service matches are returned with `NA` coordinates. A Census
+HTTP failure is not an error: the affected batch falls through to the
+per-address fallback.
 
 **`provider = "google"`:** Requires the `ggmap` package (listed in
 `Suggests`, not `Imports`) and a Google Maps Platform API key with the
@@ -153,6 +168,7 @@ to compute drive-time polygons from geocoded coordinates.
 
 Other geospatial helpers:
 [`mysterymaps_calculate_overlap()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_calculate_overlap.md),
+[`mysterymaps_geocode_qc()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_geocode_qc.md),
 [`mysterymaps_hrr()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_hrr.md)
 
 ## Examples

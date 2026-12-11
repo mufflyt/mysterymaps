@@ -37,12 +37,20 @@ mysterymaps_map_acceptance_rate(
 
   Character scalar. Name of the column that identifies regions. For
   `region_type = "state"` this can be full state names (e.g.
-  `"Colorado"`) or standard two-letter abbreviations (e.g. `"CO"`).
+  `"Colorado"`) or standard two-letter abbreviations (e.g. `"CO"`),
+  normalised with
+  [`mufflyaccess::standardize_state_name()`](https://mufflyt.github.io/mufflyaccess/reference/standardize_state_name.html).
+  DC is mapped; Puerto Rico, other territories, Alaska and Hawaii are
+  not on the state basemap and are dropped with a warning; non-state
+  values are an error. Each state may appear in only one row (`"CO"` and
+  `"Colorado"` count as the same state); duplicates are an error. Rows
+  with a missing region are ignored.
 
 - rate_col:
 
   Character scalar. Name of a numeric column with acceptance rates
-  between 0 and 1. Values are multiplied by 100 for display.
+  between 0 and 1 (a character or factor column is an error). Values are
+  multiplied by 100 for display.
 
 - region_type:
 
@@ -155,6 +163,7 @@ Other mapping:
 [`mysterymaps_clear_isochrone_cache()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_clear_isochrone_cache.md),
 [`mysterymaps_count_points_in_polygons()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_count_points_in_polygons.md),
 [`mysterymaps_create_isochrones()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_create_isochrones.md),
+[`mysterymaps_distance_label()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_distance_label.md),
 [`mysterymaps_flow_map()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_flow_map.md),
 [`mysterymaps_hrr_maps()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_hrr_maps.md),
 [`mysterymaps_isochrones_for_df()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_isochrones_for_df.md),

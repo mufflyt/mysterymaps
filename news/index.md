@@ -2,6 +2,342 @@
 
 ## mysterymaps (development version)
 
+### New: geocoding quality report
+
+- [`mysterymaps_geocode_qc()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_geocode_qc.md)
+  reports the match rate (overall and by state) and returns a ledger of
+  every failing row: missing coordinates, swapped or sign-dropped
+  latitude/longitude, points outside the US bounding box (the 50 states,
+  DC, Puerto Rico, the US Virgin Islands, Guam, the Northern Marianas
+  and American Samoa, not just the contiguous states), one coordinate
+  shared by many distinct addresses (a centroid fallback), and scores
+  below `min_score`.
+- [`mysterymaps_geocode()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_geocode.md)
+  attaches that report as `attr(x, "geocode_qc")` and now **warns** when
+  fewer than `min_match_rate` (new argument, default `0.9`) of unique
+  addresses geocode. Previously a low rate was only a message, silenced
+  by `quiet = TRUE`. Unmatched rows are still kept with `NA`
+  coordinates.
+
+### New: distance-method labelling
+
+- [`mysterymaps_distance_label()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_distance_label.md)
+  turns `attr(x, "distance_method")` (`"straight_line"`, `"drive_time"`
+  or `"drive_distance"`) into a legend title such as
+  `"Straight-line distance (miles)"`.
+- [`mysterymaps_flow_map()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_flow_map.md)
+  and
+  [`mysterymaps_cartogram_map()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_cartogram_map.md)
+  read that attribute from their time column: when present the legend
+  title comes from
+  [`mysterymaps_distance_label()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_distance_label.md),
+  and a column tagged `"straight_line"` (or `"drive_distance"`) where
+  the map labels drive time is an error. The straight-distance column of
+  the cartogram must likewise not be tagged as drive time. Columns
+  without the attribute behave as before.
+
+### Changed: Census geocoding now delegates to `mysterycall`
+
+- `mysterymaps_geocode(provider = "census")` (the default) now calls
+  [`mysterycall::mysterycall_geocode_address()`](https://mufflyt.github.io/mysterycall/reference/mysterycall_geocode_address.html)
+  instead of its own copy of the Census batch client. The signature and
+  the returned `latitude` / `longitude` columns are unchanged.
+  Differences you may see:
+  - Addresses the Census batch cannot match are retried one at a time
+    against OpenStreetMap Nominatim and then ArcGIS, so fewer rows come
+    back `NA`, and a large unmatched set is slow (about one request per
+    second).
+  - A Census HTTP failure (for example a 500) is no longer retried three
+    times and then raised as an error. mysterycall treats it as “no
+    match”, so the batch falls through to the per-address fallback and
+    anything still unmatched is `NA`.
+  - A dropped row in the Census response no longer errors (“missing
+    id”); mysterycall matches results back by id, so only the dropped
+    address is `NA` and no coordinate is misassigned.
+  - The request uses the `geographies` endpoint with vintage
+    `Census2020_<suffix>` derived from `census_benchmark`.
+  - `httr2` and `curl` are no longer needed for Census geocoding
+    (mysterycall uses `httr`).
+- If mysterycall ever returns no `geo_lat` / `geo_long` columns,
+  [`mysterymaps_geocode()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_geocode.md)
+  now errors naming the columns it got.
+
+### Bug fixes: state choropleths
+
+- [`mysterymaps_map_acceptance_rate()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_map_acceptance_rate.md)
+  now refuses two rows for the same state (including `"CO"` plus
+  `"Colorado"`). Both rows used to be merged onto the polygon, doubling
+  its vertices with conflicting fills.
+- [`mysterymaps_map_acceptance_rate()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_map_acceptance_rate.md)
+  now errors on zero-row input (it drew an empty map), on a character /
+  factor / logical `rate_col` (a cryptic “non-numeric argument” error,
+  or a silent all-`NA` map for factors), and on a non-string
+  `region_col` / `rate_col`.
+- `mysterymaps_geographic_map(include_alaska_hawaii = FALSE)` now
+  filters Alaska and Hawaii by their standardised abbreviation, so
+  `" AK "` is dropped like `"AK"` instead of reaching the basemap
+  warning.
+- Documentation for both functions now describes the mufflyaccess-based
+  state handling: DC is mapped; Puerto Rico and other territories are
+  recognised but dropped with a warning because the `maps` basemap
+  cannot draw them.
+
+### Tests and documentation
+
+- New adversarial suites for
+  [`mysterymaps_geographic_map()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_geographic_map.md),
+  [`mysterymaps_map_acceptance_rate()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_map_acceptance_rate.md)
+  and the Census path of
+  [`mysterymaps_geocode()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_geocode.md),
+  including a DC regression test.
+- New vignettes, one per function: “State acceptance-rate maps”,
+  “Pre-computed state rates” and “Geocoding clinic addresses”. All build
+  offline.
+
+### Bug fixes: 4 more silent-corruption and cryptic-error bugs found by adversarial testing
+
+A further round of at least 10 deliberately malformed and boundary-case
+inputs, this time against
+[`mysterymaps_format_credentials()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_format_credentials.md),
+[`mysterymaps_place_title_case()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_place_title_case.md),
+[`mysterymaps_access_choropleth_map()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_access_choropleth_map.md)
+and
+[`mysterymaps_add_coverage_surfaces()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_add_coverage_surfaces.md):
+
+- **[`mysterymaps_format_credentials()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_format_credentials.md):
+  `max_n` had no bounds check.** `utils::head(x, n)` with a *negative*
+  `n` means “all but the last `|n|` elements,” not “none” – `max_n = -1`
+  silently dropped a provider’s one real credential entirely (returning
+  `""` rather than keeping it or erroring), and `max_n = 0` or `NA` did
+  the same. Now validated with
+  `checkmate::assert_int(max_n, lower = 1L)`.
+- **[`mysterymaps_place_title_case()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_place_title_case.md)
+  mangled a dotted initialism.** `"D.C."` became `"D.c."` and `"U.S."`
+  became `"U.s."` – the blanket “lowercase everything after the first
+  character” rule, applied to a run of single letters each followed by a
+  period, is exactly the mangling this function’s own docs say it exists
+  to avoid.
+- **[`mysterymaps_access_choropleth_map()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_access_choropleth_map.md)
+  had no `geo$mm_id` uniqueness guard.** `mm_id` is used verbatim as the
+  time layer’s layerId and as the suffix of the supply layer’s
+  (`"S_<mm_id>"`), both sharing leaflet’s one layer registry for the map
+  – a duplicate can silently cross-wire which geography’s providers
+  light up on click. The multi-geography sibling,
+  [`mysterymaps_access_choropleth_map_multi()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_access_choropleth_map_multi.md),
+  already guards this; the single-geography function now does too.
+- **[`mysterymaps_add_coverage_surfaces()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_add_coverage_surfaces.md):
+  a duplicate surface name.** Both polygons draw fine, but
+  [`jsonlite::toJSON()`](https://rdrr.io/pkg/jsonlite/man/fromJSON.html)
+  silently collapses a duplicate name to its last value when serialising
+  the legend registry for
+  [`mysterymaps_base_legend_switcher()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_base_legend_switcher.md)’s
+  JS – one surface’s legend mapping vanished rather than erroring. Now
+  rejected upfront.
+
+Also probed and confirmed already-safe:
+`mysterymaps_pluralize(Inf, ...)`,
+[`mysterymaps_place_title_case()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_place_title_case.md)
+applied twice (idempotent), and
+[`validate_sf_inputs()`](https://mufflyt.github.io/mysterymaps/reference/validate_sf_inputs.md)
+on non-overlapping bounding boxes (already errors clearly).
+
+### Bug fixes: 6 more silent-corruption and cryptic-error bugs found by adversarial testing
+
+A further round of at least 10 deliberately malformed and boundary-case
+inputs, this time against
+[`mysterymaps_map_physicians()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_map_physicians.md),
+[`mysterymaps_geocode()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_geocode.md),
+[`mysterymaps_create_isochrones()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_create_isochrones.md),
+[`mysterymaps_isochrones_for_df()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_isochrones_for_df.md),
+[`mysterymaps_plot_isochrones()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_plot_isochrones.md),
+[`mysterymaps_guard_water_masks()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_guard_water_masks.md)
+and
+[`mysterymaps_name_search()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_name_search.md):
+
+- **[`mysterymaps_map_physicians()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_map_physicians.md)’s
+  coordinate jitter only ever added a positive offset**, so every
+  physician’s dot was silently shifted northeast by up to `jitter_range`
+  instead of scattering around its true location. `runif(n(), -1, 1)`
+  now centres the offset on zero.
+- **The row count returned by the Census Bureau batch geocoder was not
+  checked against the submitted addresses.** If the API ever dropped a
+  row (e.g. a malformed address breaking its CSV parsing),
+  `lat[idx] <- chunk$lat` recycled the short result vector – silently
+  giving every LATER address in that batch the coordinates of an EARLIER
+  one, rather than leaving the dropped address’s own coordinates `NA`.
+  Now the row count is checked before assignment and the mismatch errors
+  by id.
+- **[`mysterymaps_create_isochrones()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_create_isochrones.md)
+  and
+  [`mysterymaps_isochrones_for_df()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_isochrones_for_df.md):
+  `api_key = NULL`** crashed with the unrelated “missing value where
+  TRUE/FALSE needed” (`is.na(NULL)` is `logical(0)`), naming neither the
+  argument nor `NULL` as the cause. Both now share one
+  `mm_require_api_key()` check with the existing actionable message.
+- **[`mysterymaps_plot_isochrones()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_plot_isochrones.md):
+  a `drive_times` value with no matching `isochrones$drive_time` rows**
+  produced a 0-row filter, whose
+  [`sf::st_union()`](https://r-spatial.github.io/sf/reference/geos_combine.html)
+  is an empty `GEOMETRYCOLLECTION` rather than an empty polygon –
+  [`leaflet::addPolygons()`](https://rstudio.github.io/leaflet/reference/map-layers.html)
+  then failed several steps later with “Don’t know how to get polygon
+  data from object of class … sfg”. Now validated upfront, naming the
+  unmatched value(s).
+- **[`mysterymaps_guard_water_masks()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_guard_water_masks.md):
+  a duplicate state name in `masks`** silently dropped one of the two
+  same-named masks from the result entirely – `masks[[st]]` and
+  `masks[setdiff(names(masks), bad)]` both resolve a duplicate name to
+  its first match. Now rejected upfront.
+- **[`mysterymaps_name_search()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_name_search.md):
+  an explicit `group = character(0)`** bypassed the existing “no marker
+  groups found” auto-detect guard (it is not `NULL`) and silently
+  attached a search control with nothing to search. Now warns and
+  returns the map unchanged, matching the auto-detect path’s existing
+  behaviour.
+
+Also probed and confirmed already-safe: a zero-address input file to
+[`mysterymaps_geocode()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_geocode.md)
+(returns a clean 0-row result, no error).
+
+### Bug fixes: 7 further silent-corruption and cryptic-error bugs found by adversarial testing
+
+A further round of at least 10 deliberately malformed and boundary-case
+inputs, this time against
+[`mysterymaps_cartogram_map()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_cartogram_map.md),
+[`mysterymaps_catchment_redundancy_map()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_catchment_redundancy_map.md),
+[`mysterymaps_map_block_group()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_map_block_group.md),
+[`mysterymaps_aggregate_values_to_polygons()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_aggregate_values_to_polygons.md),
+[`mysterymaps_add_coverage_surfaces()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_add_coverage_surfaces.md)
+and
+[`mysterymaps_rate_choropleth_map()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_rate_choropleth_map.md):
+
+- **[`mysterymaps_cartogram_map()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_cartogram_map.md):
+  a negative `time_var` or `straight_distance_var`** was silently
+  clipped to `scale_clip[1]` – the identical warp given to the single
+  fastest/closest *legitimate* row on the map, with nothing
+  distinguishing a data error from a genuinely fast or close row. Now
+  rejected with a clear error.
+- **[`mysterymaps_cartogram_map()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_cartogram_map.md):
+  `hub_lon_var`/`hub_lat_var` outside valid WGS84 range** (e.g. the two
+  columns swapped) used to fail deep inside the geometry engine with an
+  error naming neither this function nor a likely swap. Now validated
+  upfront with a message that names the likely cause.
+- **[`mysterymaps_catchment_redundancy_map()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_catchment_redundancy_map.md):
+  `grid_spacing_miles = Inf`** silently produced a grid with no sample
+  points, surfacing several steps later as
+  [`stats::aggregate()`](https://rdrr.io/r/stats/aggregate.html)’s
+  unrelated “no rows to aggregate.” Now rejected with `finite = TRUE`,
+  the same idiom already used for
+  [`mysterymaps_jitter_points()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_jitter_points.md)’s
+  `miles`/`seed`.
+- **[`mysterymaps_map_block_group()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_map_block_group.md):
+  an `isochrones_data$drive_time` value outside the hardcoded
+  `{30, 60, 120, 180}` set** matched no entry in the palette/draw-order
+  loop and was silently never added to the map as an overlay layer – the
+  function still returned and saved normally, with no error or warning
+  that a whole band of isochrones was dropped. Now rejected upfront.
+- **[`mysterymaps_aggregate_values_to_polygons()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_aggregate_values_to_polygons.md):
+  a duplicate `target_poly$id`** made two physically distinct target
+  regions indistinguishable once the result is joined back onto
+  `target_poly` – both would receive the identical summed value. Mirrors
+  the duplicate-`id` guard this function already had for
+  `source_poly$id`.
+- **[`mysterymaps_add_coverage_surfaces()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_add_coverage_surfaces.md):
+  an empty `colors` (or `legend_labels`/`legend_titles`) vector**
+  silently survived [`rep_len()`](https://rdrr.io/r/base/rep.html)
+  recycling as another empty vector, then failed several lines later
+  with an unrelated “subscript out of bounds.” Now rejected with a clear
+  error.
+- **[`mysterymaps_rate_choropleth_map()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_rate_choropleth_map.md):
+  `per = 0`** silently scaled every polygon’s rate to `0`, flattening
+  every real distinction on the map with no error or warning that `per`
+  was almost certainly meant to be nonzero (e.g. `100000` for “per
+  100,000”). Now rejected.
+
+Also probed and confirmed already-safe: `grid_spacing_miles = 0`
+(already clearly rejected by the existing `lower = 0.01` bound) and
+`mysterymaps_jenks_zero_scale(digits = Inf)` (clamped to a
+large-but-finite value with a warning, not silently wrong).
+
+### Bug fixes: 7 more silent-corruption and cryptic-error bugs found by adversarial testing
+
+A further three rounds of deliberately malformed and boundary-case
+inputs, this time against
+[`mysterymaps_hex_access_maps()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_hex_access_maps.md),
+the shared
+[`mysterymaps_jenks_zero_scale()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_jenks_zero_scale.md)
+colour scale nearly every choropleth function in this package depends
+on, and several other previously-untested functions:
+
+- **`origins` already carrying a column named `hex_id`** silently
+  collided with
+  [`mysterymaps_hex_access_maps()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_hex_access_maps.md)’s
+  own internal grid-id column –
+  [`sf::st_join()`](https://r-spatial.github.io/sf/reference/st_join.html)
+  renamed both copies (`hex_id.x`/`hex_id.y`) rather than erroring, and
+  the failure only surfaced several steps later as a confusing,
+  unrelated `dplyr` error. Now named and rejected immediately.
+- **A zero-row (or all-empty-geometry) `boundary`** had no bounding box
+  and
+  [`sf::st_make_grid()`](https://r-spatial.github.io/sf/reference/st_make_grid.html)
+  failed inside [`base::seq()`](https://rdrr.io/r/base/seq.html) with
+  `"'from' must be a finite number"`, naming neither the boundary nor
+  the real cause.
+- **The biggest one:
+  [`mysterymaps_jenks_zero_scale()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_jenks_zero_scale.md),
+  trained on all-zero or empty data, silently coloured any later
+  positive value identically to zero.** The function’s own docs
+  explicitly support building a scale from one vector and colouring a
+  different one (e.g. a state’s own subset, then the full national
+  vector); a state with zero providers everywhere would render a county
+  with 9,999 providers in the exact same grey as a county with 0 –
+  precisely the conflation this scale’s extensive docstring says it
+  exists to prevent. This reverses a pre-existing, deliberately-tested
+  expectation (`color(c(0,1))` used to return two identical
+  zero-colours); `color()` now errors instead.
+- **[`mysterymaps_jitter_points()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_jitter_points.md):
+  `miles = Inf` (or `seed = Inf`) silently replaced every point’s
+  geometry with `NaN`** coordinates, with only a non-fatal
+  [`stats::runif()`](https://rdrr.io/r/stats/Uniform.html) warning –
+  easy to miss in a batch script. Both arguments now require
+  `finite = TRUE`.
+- **`mysterymaps_bivariate_choropleth_map(zero_aware = TRUE)`: a
+  negative value bypassed the zero/positive split entirely**, classed
+  into the same tercile as the lowest real positive value. Fixed by
+  reusing
+  [`mysterymaps_jenks_zero_scale()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_jenks_zero_scale.md)’s
+  own `mm_reject_negative()` guard.
+- **[`mysterymaps_hex_bin_rate()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_hex_bin_rate.md)
+  and
+  [`mysterymaps_hex_bin_counts()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_hex_bin_counts.md):
+  `cellsize = 0`** crashed both with the identical cryptic
+  `"invalid '(to - from)/by'"` from deep inside
+  [`sf::st_make_grid()`](https://r-spatial.github.io/sf/reference/st_make_grid.html).
+
+Several other adversarial probes against `mm_coverage_outside()`,
+[`mm_area_in()`](https://mufflyt.github.io/mysterymaps/reference/mm_area_in.md),
+[`mysterymaps_zoom_gated_labels()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_zoom_gated_labels.md),
+and
+[`mysterymaps_base_legend_switcher()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_base_legend_switcher.md)
+found correct, already-safe behaviour and are recorded as such rather
+than silently assumed.
+
+### Bug fix: `mysterymaps_access_choropleth_map()`/`..._multi()` now reproject to WGS84
+
+Neither function reprojected `geo`/`geos`/`providers` to WGS84 before
+handing coordinates to leaflet, which always expects lon/lat degrees. A
+provider in a projected CRS (e.g. Web Mercator metres – a common
+real-world case, not an exotic one) rendered at raw, nonsensical
+coordinates like `(4865942, -11020630)`, nowhere near the real location,
+with only an sf-level warning (“sf layer is not long-lat data”) and
+never a mysterymaps error – easy to miss in a batch pipeline that
+doesn’t surface warnings.
+[`mysterymaps_count_points_in_polygons()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_count_points_in_polygons.md)
+already reprojects its `points` argument for the same reason; both
+access-choropleth functions now match that convention. Found via another
+round of adversarial testing; 3 new regression tests pin the fix on both
+variants plus confirm already-WGS84 inputs are unaffected.
+
 ### Breaking: basemaps move from CARTO to Esri
 
 CARTO basemaps began rendering an “API KEY REQUIRED” watermark across
@@ -23,9 +359,9 @@ still rendered, so nothing errored.
   [`showGroup()`](https://rstudio.github.io/leaflet/reference/showGroup.html)/[`hideGroup()`](https://rstudio.github.io/leaflet/reference/showGroup.html)
   by that name must update.
 - `Stadia.StamenTonerLite` (“Toner Lite”) is unchanged but is the same
-  class of risk: Stadia serves keyless tiles on localhost only. \## Bug
-  fixes: 7 silent-corruption and cryptic-error bugs found by adversarial
-  testing
+  class of risk: Stadia serves keyless tiles on localhost only.
+
+### Bug fixes: 7 silent-corruption and cryptic-error bugs found by adversarial testing
 
 Deliberately malformed and boundary-case inputs fed to the five leaflet
 map builders
