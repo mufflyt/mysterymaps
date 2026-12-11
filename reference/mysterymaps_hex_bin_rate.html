@@ -21,7 +21,7 @@ same grid as the first is areal interpolation, not point-counting."></head><body
 
     <a class="navbar-brand me-2" href="../index.html">mysterymaps</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -74,7 +74,7 @@ same grid as the first is areal interpolation, not point-counting.</p>
 <span>  <span class="va">denominator_col</span>,</span>
 <span>  per <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  cellsize <span class="op">=</span> <span class="fl">0.3</span>,</span>
-<span>  min_denominator <span class="op">=</span> <span class="fl">0</span>,</span>
+<span>  min_denominator <span class="op">=</span> <span class="fl">1000</span>,</span>
 <span>  value_col <span class="op">=</span> <span class="st">"rate"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -115,12 +115,12 @@ CRS (degrees, if left in EPSG:4326). Default <code>0.3</code>.</p></dd>
 
 <dt id="arg-min-denominator">min_denominator<a class="anchor" aria-label="anchor" href="#arg-min-denominator"></a></dt>
 <dd><p><code>numeric(1)</code>: cells whose interpolated denominator
-falls below this are reported with <code>rate = NA</code> rather than a rate –
-a cell with a handful of interpolated residents produces a wild,
-near-meaningless rate (one point in a 40-person cell reads as
-2,500-per-100k). Default <code>0</code> (no suppression; set this per study, the
-way <code><a href="mysterymaps_accessibility_map.html">mysterymaps_accessibility_map()</a></code>'s caller would set a population
-floor).</p></dd>
+is above 0 but below this are reported with <code>rate = NA</code> and
+<code>suppressed = TRUE</code> rather than a rate – a cell with a handful of
+interpolated residents produces a wild, near-meaningless rate (one point
+in a 40-person cell reads as 2,500-per-100k). Default <code>1000</code>, the same
+population floor as <code><a href="mysterymaps_rate_choropleth_map.html">mysterymaps_rate_choropleth_map()</a></code>; <code>0</code> disables
+suppression. Set it per study.</p></dd>
 
 
 <dt id="arg-value-col">value_col<a class="anchor" aria-label="anchor" href="#arg-value-col"></a></dt>
@@ -132,7 +132,10 @@ floor).</p></dd>
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>An <code>sf</code> of every hex cell in the grid, carrying <code>count</code> (integer,
 numerator), <code>denominator</code> (numeric, interpolated), and <code>value_col</code>
-(numeric, <code>NA</code> where <code>denominator &lt; min_denominator</code>).</p>
+(numeric, <code>NA</code> where <code>denominator &lt; min_denominator</code>), and <code>suppressed</code>
+(logical, <code>TRUE</code> where the denominator is positive but below
+<code>min_denominator</code>, so a suppressed <code>NA</code> can be told apart from an
+undefined zero-denominator <code>NA</code>).</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>

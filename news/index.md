@@ -2,6 +2,30 @@
 
 ## mysterymaps (development version)
 
+### Breaking: small-denominator suppression in rate maps
+
+- [`mysterymaps_map_acceptance_rate()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_map_acceptance_rate.md)
+  now **requires** `n_col`, the denominator behind each rate (e.g. calls
+  placed). Calls without it error. States with `0 < n < min_n` (new
+  argument, default `20`) are left off the colour scale and drawn in
+  `suppressed_color` under a “Suppressed (n \< 20)” legend key, in both
+  the continuous and `zero_aware = TRUE` modes. `n` of 0 or `NA` is
+  drawn as no data.
+- [`mysterymaps_rate_choropleth_map()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_rate_choropleth_map.md)
+  gains `min_denominator` (default `1000`, for population denominators)
+  and `suppressed_color`. Polygons with a positive denominator below the
+  floor are excluded before the Jenks breaks are computed, so a few
+  tiny-population polygons with extreme rates no longer set the top
+  classes, and get their own legend entry.
+- [`mysterymaps_hex_bin_rate()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_hex_bin_rate.md)’s
+  `min_denominator` default changes from `0` to `1000`, and the output
+  gains a logical `suppressed` column so a suppressed `NA` rate can be
+  told apart from a zero-denominator one. Pass `min_denominator = 0` for
+  the old behaviour.
+- If every polygon or state is suppressed or undefined, the map
+  functions error with a message naming the floor rather than drawing an
+  empty map.
+
 ### New: geocoding quality report
 
 - [`mysterymaps_geocode_qc()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_geocode_qc.md)

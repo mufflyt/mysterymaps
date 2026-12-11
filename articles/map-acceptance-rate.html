@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">mysterymaps</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -74,7 +74,9 @@
 of a model, a published table, or a summary someone else made. What is
 needed is a map of exactly those numbers, one per state, with no further
 averaging. <code><a href="../reference/mysterymaps_map_acceptance_rate.html">mysterymaps_map_acceptance_rate()</a></code> takes one row
-per state and draws it as a percentage choropleth.</p>
+per state and draws it as a percentage choropleth. Each row also needs
+its denominator (<code>n_col</code>, e.g. calls placed), so states built
+on too few calls can be suppressed rather than shaded.</p>
 </div>
 <div class="section level2">
 <h2 id="an-offline-example">An offline example<a class="anchor" aria-label="anchor" href="#an-offline-example"></a>
@@ -83,10 +85,11 @@ per state and draws it as a percentage choropleth.</p>
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/mufflyt/mysterymaps" class="external-link">mysterymaps</a></span><span class="op">)</span></span>
 <span><span class="va">state_rates</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
 <span>  state <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Colorado"</span>, <span class="st">"TX"</span>, <span class="st">"ny"</span>, <span class="st">"DC"</span>, <span class="st">"California"</span>, <span class="st">"FL"</span>, <span class="st">"WA"</span>, <span class="st">"GA"</span><span class="op">)</span>,</span>
-<span>  rate  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.62</span>, <span class="fl">0.41</span>, <span class="fl">0.55</span>, <span class="fl">0.70</span>, <span class="fl">0.48</span>, <span class="fl">0.35</span>, <span class="fl">0.66</span>, <span class="fl">0.0</span><span class="op">)</span></span>
+<span>  rate  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.62</span>, <span class="fl">0.41</span>, <span class="fl">0.55</span>, <span class="fl">0.70</span>, <span class="fl">0.48</span>, <span class="fl">0.35</span>, <span class="fl">0.66</span>, <span class="fl">0.0</span><span class="op">)</span>,</span>
+<span>  n     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">40</span>, <span class="fl">35</span>, <span class="fl">50</span>, <span class="fl">12</span>, <span class="fl">60</span>, <span class="fl">45</span>, <span class="fl">30</span>, <span class="fl">25</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span><span class="va">p</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/mysterymaps_map_acceptance_rate.html">mysterymaps_map_acceptance_rate</a></span><span class="op">(</span><span class="va">state_rates</span>, region_col <span class="op">=</span> <span class="st">"state"</span>,</span>
-<span>                                     rate_col <span class="op">=</span> <span class="st">"rate"</span><span class="op">)</span></span>
+<span>                                     rate_col <span class="op">=</span> <span class="st">"rate"</span>, n_col <span class="op">=</span> <span class="st">"n"</span><span class="op">)</span></span>
 <span><span class="va">p</span></span></code></pre></div>
 <p><img src="map-acceptance-rate_files/figure-html/unnamed-chunk-2-1.png" class="r-plt" alt="" width="672"></p>
 </div>
@@ -98,19 +101,21 @@ per state and draws it as a percentage choropleth.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">drawn</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">p</span><span class="op">$</span><span class="va">data</span><span class="op">[</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">p</span><span class="op">$</span><span class="va">data</span><span class="op">$</span><span class="va">rate_pct</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"region"</span>, <span class="st">"rate_pct"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="va">drawn</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/order.html" class="external-link">order</a></span><span class="op">(</span><span class="va">drawn</span><span class="op">$</span><span class="va">region</span><span class="op">)</span>, <span class="op">]</span></span>
-<span><span class="co">#&gt;                     region rate_pct</span></span>
-<span><span class="co">#&gt; 952             california       48</span></span>
-<span><span class="co">#&gt; 1211              colorado       62</span></span>
-<span><span class="co">#&gt; 1450  district of columbia       70</span></span>
-<span><span class="co">#&gt; 1463               florida       35</span></span>
-<span><span class="co">#&gt; 2665               georgia        0</span></span>
-<span><span class="co">#&gt; 9116              new york       55</span></span>
-<span><span class="co">#&gt; 12590                texas       41</span></span>
-<span><span class="co">#&gt; 14428           washington       66</span></span></code></pre></div>
+<span><span class="co">#&gt;           region rate_pct</span></span>
+<span><span class="co">#&gt; 952   california       48</span></span>
+<span><span class="co">#&gt; 1211    colorado       62</span></span>
+<span><span class="co">#&gt; 1463     florida       35</span></span>
+<span><span class="co">#&gt; 2665     georgia        0</span></span>
+<span><span class="co">#&gt; 9116    new york       55</span></span>
+<span><span class="co">#&gt; 12590      texas       41</span></span>
+<span><span class="co">#&gt; 14428 washington       66</span></span></code></pre></div>
 <p>Georgia’s <code>0</code> is a real zero and is coloured as the bottom
 of the scale; states not in the input are grey (<code>na_color</code>).
 For a map where zero gets its own colour class, use
-<code>zero_aware = TRUE</code>.</p>
+<code>zero_aware = TRUE</code>. DC (<code>n = 12</code>) is below the
+default <code>min_n = 20</code>, so its 70% is left off the colour scale
+and drawn under a separate “Suppressed (n &lt; 20)” key: one state on 12
+calls should not set the top of the gradient for everyone else.</p>
 </div>
 <div class="section level2">
 <h2 id="pitfalls">Pitfalls<a class="anchor" aria-label="anchor" href="#pitfalls"></a>
@@ -124,8 +129,8 @@ draw it twice with conflicting fills. If you have call-level 0/1 data,
 use <code><a href="../reference/mysterymaps_geographic_map.html">mysterymaps_geographic_map()</a></code>, which aggregates.</li>
 </ul>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">dup</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>state <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"CO"</span>, <span class="st">"Colorado"</span><span class="op">)</span>, rate <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.5</span>, <span class="fl">0.6</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/mysterymaps_map_acceptance_rate.html">mysterymaps_map_acceptance_rate</a></span><span class="op">(</span><span class="va">dup</span>, <span class="st">"state"</span>, <span class="st">"rate"</span><span class="op">)</span>,</span>
+<code class="sourceCode R"><span><span class="va">dup</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>state <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"CO"</span>, <span class="st">"Colorado"</span><span class="op">)</span>, rate <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.5</span>, <span class="fl">0.6</span><span class="op">)</span>, n <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">30</span>, <span class="fl">30</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/mysterymaps_map_acceptance_rate.html">mysterymaps_map_acceptance_rate</a></span><span class="op">(</span><span class="va">dup</span>, <span class="st">"state"</span>, <span class="st">"rate"</span>, n_col <span class="op">=</span> <span class="st">"n"</span><span class="op">)</span>,</span>
 <span>         error <span class="op">=</span> <span class="va">conditionMessage</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "1 state(s) appear in more than one row (one rate per state expected): colorado"</span></span></code></pre></div>
 <ul>

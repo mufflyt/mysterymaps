@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">mysterymaps</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -41,6 +41,16 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="mysterymaps-development-version">mysterymaps (development version)<a class="anchor" aria-label="anchor" href="#mysterymaps-development-version"></a></h2>
+<div class="section level3">
+<h3 id="breaking-small-denominator-suppression-in-rate-maps-development-version">Breaking: small-denominator suppression in rate maps<a class="anchor" aria-label="anchor" href="#breaking-small-denominator-suppression-in-rate-maps-development-version"></a></h3>
+<ul><li>
+<code><a href="../reference/mysterymaps_map_acceptance_rate.html">mysterymaps_map_acceptance_rate()</a></code> now <strong>requires</strong> <code>n_col</code>, the denominator behind each rate (e.g. calls placed). Calls without it error. States with <code>0 &lt; n &lt; min_n</code> (new argument, default <code>20</code>) are left off the colour scale and drawn in <code>suppressed_color</code> under a “Suppressed (n &lt; 20)” legend key, in both the continuous and <code>zero_aware = TRUE</code> modes. <code>n</code> of 0 or <code>NA</code> is drawn as no data.</li>
+<li>
+<code><a href="../reference/mysterymaps_rate_choropleth_map.html">mysterymaps_rate_choropleth_map()</a></code> gains <code>min_denominator</code> (default <code>1000</code>, for population denominators) and <code>suppressed_color</code>. Polygons with a positive denominator below the floor are excluded before the Jenks breaks are computed, so a few tiny-population polygons with extreme rates no longer set the top classes, and get their own legend entry.</li>
+<li>
+<code><a href="../reference/mysterymaps_hex_bin_rate.html">mysterymaps_hex_bin_rate()</a></code>’s <code>min_denominator</code> default changes from <code>0</code> to <code>1000</code>, and the output gains a logical <code>suppressed</code> column so a suppressed <code>NA</code> rate can be told apart from a zero-denominator one. Pass <code>min_denominator = 0</code> for the old behaviour.</li>
+<li>If every polygon or state is suppressed or undefined, the map functions error with a message naming the floor rather than drawing an empty map.</li>
+</ul></div>
 <div class="section level3">
 <h3 id="new-geocoding-quality-report-development-version">New: geocoding quality report<a class="anchor" aria-label="anchor" href="#new-geocoding-quality-report-development-version"></a></h3>
 <ul><li>

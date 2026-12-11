@@ -11,14 +11,14 @@ Source:
 [`inst/CITATION`](https://github.com/mufflyt/mysterymaps/blob/main/inst/CITATION)
 
 Muffly T (2026). “mysterymaps: Geographic Mapping Tools for Healthcare
-Access Studies.” R package version 0.3.0,
+Access Studies.” R package version 0.4.0,
 <https://github.com/mufflyt/mysterymaps>.
 
     @Misc{,
       title = {mysterymaps: Geographic Mapping Tools for Healthcare Access Studies},
       author = {Tyler Muffly},
       year = {2026},
-      note = {R package version 0.3.0},
+      note = {R package version 0.4.0},
       url = {https://github.com/mufflyt/mysterymaps},
       organization = {Department of Obstetrics and Gynecology, Denver Health},
     }

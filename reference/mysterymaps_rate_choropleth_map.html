@@ -11,7 +11,7 @@ larger-population areas simply looking darker."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">mysterymaps</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -59,6 +59,8 @@ larger-population areas simply looking darker.</p>
 <span>  <span class="va">numerator_label</span>,</span>
 <span>  <span class="va">denominator_label</span>,</span>
 <span>  per <span class="op">=</span> <span class="fl">10</span><span class="op">^</span><span class="fl">5</span>,</span>
+<span>  min_denominator <span class="op">=</span> <span class="fl">1000</span>,</span>
+<span>  suppressed_color <span class="op">=</span> <span class="st">"#9e9e9e"</span>,</span>
 <span>  title <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  subtitle <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  caption <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -92,6 +94,20 @@ used to build the legend title.</p></dd>
 <dt id="arg-per">per<a class="anchor" aria-label="anchor" href="#arg-per"></a></dt>
 <dd><p><code>numeric(1)</code>: rate denominator scale, e.g. <code>100000</code> for "per
 100,000". Default <code>100000</code>.</p></dd>
+
+
+<dt id="arg-min-denominator">min_denominator<a class="anchor" aria-label="anchor" href="#arg-min-denominator"></a></dt>
+<dd><p><code>numeric(1)</code>: polygons with a denominator above 0
+but below this are suppressed (see the section above). Default <code>1000</code>,
+chosen for population denominators: at the default <code>per = 100000</code> a
+single event in fewer than 1,000 people reads as 100 or more per
+100,000, an order of magnitude above typical specialist densities, so
+one event alone would claim the top class. Set it per study; <code>0</code>
+disables suppression.</p></dd>
+
+
+<dt id="arg-suppressed-color">suppressed_color<a class="anchor" aria-label="anchor" href="#arg-suppressed-color"></a></dt>
+<dd><p>Fill colour for suppressed polygons.</p></dd>
 
 
 <dt id="arg-title-subtitle-caption">title, subtitle, caption<a class="anchor" aria-label="anchor" href="#arg-title-subtitle-caption"></a></dt>
@@ -164,6 +180,20 @@ right-skewed distribution a log transform was compensating for), and a
 polygon with a zero <em>denominator</em> (<code>.mm_rate</code> is <code>NA</code>, an undefined rate,
 not a measured one) gets <code>na_color</code> rather than being folded into the zero
 class.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="small-denominators-are-suppressed-not-classified">Small denominators are suppressed, not classified<a class="anchor" aria-label="anchor" href="#small-denominators-are-suppressed-not-classified"></a></h2>
+
+
+<p>A rate on a tiny denominator is mostly noise: one physician in a county of
+800 people reads as 125 per 100,000, which lands in the top Jenks class and
+drags the class breaks toward it for every other county. Polygons whose
+denominator is positive but below <code>min_denominator</code> therefore have their
+rate set to <code>NA</code> before classification, so breaks are computed only on
+reliable rates, and are drawn in <code>suppressed_color</code> under their own
+"Suppressed (n &lt; k)" legend entry (distinct from the zero-denominator "No
+data" entry). If every polygon is suppressed or undefined the function
+errors rather than drawing an empty map with a meaningless legend.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

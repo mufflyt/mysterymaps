@@ -21,7 +21,7 @@ mysterymaps_hex_bin_rate(
   denominator_col,
   per = 1,
   cellsize = 0.3,
-  min_denominator = 0,
+  min_denominator = 1000,
   value_col = "rate"
 )
 ```
@@ -60,13 +60,13 @@ mysterymaps_hex_bin_rate(
 
 - min_denominator:
 
-  `numeric(1)`: cells whose interpolated denominator falls below this
-  are reported with `rate = NA` rather than a rate – a cell with a
-  handful of interpolated residents produces a wild, near-meaningless
-  rate (one point in a 40-person cell reads as 2,500-per-100k). Default
-  `0` (no suppression; set this per study, the way
-  [`mysterymaps_accessibility_map()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_accessibility_map.md)'s
-  caller would set a population floor).
+  `numeric(1)`: cells whose interpolated denominator is above 0 but
+  below this are reported with `rate = NA` and `suppressed = TRUE`
+  rather than a rate – a cell with a handful of interpolated residents
+  produces a wild, near-meaningless rate (one point in a 40-person cell
+  reads as 2,500-per-100k). Default `1000`, the same population floor as
+  [`mysterymaps_rate_choropleth_map()`](https://mufflyt.github.io/mysterymaps/reference/mysterymaps_rate_choropleth_map.md);
+  `0` disables suppression. Set it per study.
 
 - value_col:
 
@@ -76,7 +76,10 @@ mysterymaps_hex_bin_rate(
 
 An `sf` of every hex cell in the grid, carrying `count` (integer,
 numerator), `denominator` (numeric, interpolated), and `value_col`
-(numeric, `NA` where `denominator < min_denominator`).
+(numeric, `NA` where `denominator < min_denominator`), and `suppressed`
+(logical, `TRUE` where the denominator is positive but below
+`min_denominator`, so a suppressed `NA` can be told apart from an
+undefined zero-denominator `NA`).
 
 ## Details
 
