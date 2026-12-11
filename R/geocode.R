@@ -119,6 +119,9 @@ mysterymaps_geocode <- function(file_path, google_maps_api_key = NULL,
 
   # Read input based on extension
   ext <- tools::file_ext(file_path)
+  if (!tolower(ext) %in% c("csv", "rds", "xlsx")) {
+    stop("Unsupported file type: ", ext, call. = FALSE)
+  }
   data <- switch(tolower(ext),
                  csv = {
                    if (!requireNamespace("readr", quietly = TRUE)) {
@@ -132,8 +135,7 @@ mysterymaps_geocode <- function(file_path, google_maps_api_key = NULL,
                      stop("Package 'readxl' is required to read Excel files", call. = FALSE)
                    }
                    readxl::read_excel(file_path)
-                 },
-                 stop("Unsupported file type: ", ext, call. = FALSE))
+                 })
 
   if (!"address" %in% names(data)) {
     stop("The dataset must have a column named 'address' for geocoding.", call. = FALSE)
