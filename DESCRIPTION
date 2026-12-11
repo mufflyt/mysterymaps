@@ -19,7 +19,7 @@ Encoding: UTF-8
 Language: en-US
 Roxygen: list(markdown = TRUE)
 License: MIT + file LICENSE
-URL: https://github.com/mufflyt/mysterymaps
+URL: https://github.com/mufflyt/mysterymaps, https://mufflyt.github.io/mysterymaps
 BugReports: https://github.com/mufflyt/mysterymaps/issues
 Depends:
     R (>= 4.1.0)
