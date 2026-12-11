@@ -106,6 +106,7 @@ Other mapping:
 \code{\link[=mysterymaps_clear_isochrone_cache]{mysterymaps_clear_isochrone_cache()}},
 \code{\link[=mysterymaps_count_points_in_polygons]{mysterymaps_count_points_in_polygons()}},
 \code{\link[=mysterymaps_create_isochrones]{mysterymaps_create_isochrones()}},
+\code{\link[=mysterymaps_distance_label]{mysterymaps_distance_label()}},
 \code{\link[=mysterymaps_flow_map]{mysterymaps_flow_map()}},
 \code{\link[=mysterymaps_hrr_maps]{mysterymaps_hrr_maps()}},
 \code{\link[=mysterymaps_isochrones_for_df]{mysterymaps_isochrones_for_df()}},

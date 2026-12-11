@@ -55,6 +55,7 @@ input; \code{\link[=mysterymaps_create_isochrones]{mysterymaps_create_isochrones
 
 Other geospatial helpers:
 \code{\link[=mysterymaps_geocode]{mysterymaps_geocode()}},
+\code{\link[=mysterymaps_geocode_qc]{mysterymaps_geocode_qc()}},
 \code{\link[=mysterymaps_hrr]{mysterymaps_hrr()}}
 }
 \concept{geospatial helpers}

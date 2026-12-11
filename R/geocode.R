@@ -32,6 +32,9 @@
 #'   finishes (requires the optional `beepr` package). Defaults to `TRUE`.
 #' @param quiet Logical flag controlling log verbosity. Defaults to the package
 #'   quiet-mode option.
+#' @param min_match_rate `numeric(1)` in `[0, 1]`: a warning is raised when
+#'   the share of unique addresses that geocoded falls below this. Default
+#'   `0.9`.
 #' @param tracker Optional progress tracker created with [mysterycall_progress_tracker()].
 #'   When supplied, the step named by `tracker_step` is automatically started and
 #'   marked as complete or failed with an appropriate quality tier.
@@ -46,6 +49,10 @@
 #'     \item{`longitude`}{Numeric. Geographic longitude in decimal degrees
 #'       (WGS 84). `NA` for addresses that failed geocoding after all retries.}
 #'   }
+#'   The result carries `attr(x, "geocode_qc")`, the
+#'   [mysterymaps_geocode_qc()] report on `latitude` / `longitude` keyed by
+#'   `address`, so unmatched, out-of-range and centroid-fallback rows stay
+#'   visible.
 #'   Side effects: when `output_file_path` is non-`NULL`, the enriched data
 #'   frame is written as CSV; when `failed_output_path` is non-`NULL`, rows
 #'   that could not be geocoded are written separately (with a timestamped
@@ -109,6 +116,7 @@ mysterymaps_geocode <- function(file_path, google_maps_api_key = NULL,
                                      failed_output_path = NULL,
                                      notify = TRUE,
                                      quiet = getOption("mysterycall.quiet", FALSE),
+                                     min_match_rate = 0.9,
                                      tracker = NULL,
                                      tracker_step = "Geocoding") {
   if (!file.exists(file_path)) {
@@ -116,6 +124,7 @@ mysterymaps_geocode <- function(file_path, google_maps_api_key = NULL,
   }
 
   provider <- match.arg(provider, c("census", "google"))
+  checkmate::assert_number(min_match_rate, lower = 0, upper = 1)
 
   # Read input based on extension
   ext <- tools::file_ext(file_path)
@@ -269,6 +278,19 @@ mysterymaps_geocode <- function(file_path, google_maps_api_key = NULL,
   invisible(NULL)
 
   data <- dplyr::left_join(data, unique_add, by = "address")
+  qc <- mysterymaps_geocode_qc(data, id_col = "address", lat_col = "latitude",
+                               lon_col = "longitude")
+  attr(data, "geocode_qc") <- qc
+  # A warning, not a quiet-gated message: a low match rate shrinks every
+  # downstream denominator and must not pass unnoticed.
+  if (total_unique && success_rate < min_match_rate) {
+    warning(sprintf(paste0(
+      "mysterymaps_geocode(): only %d/%d unique addresses geocoded (%.1f%%), ",
+      "below min_match_rate = %.1f%%. Unmatched rows are kept with NA ",
+      "coordinates; see attr(x, \"geocode_qc\")$ledger."),
+      success_count, total_unique, success_rate * 100, min_match_rate * 100),
+      call. = FALSE)
+  }
 
   if (!is.null(output_file_path)) {
     readr::write_csv(data, output_file_path)

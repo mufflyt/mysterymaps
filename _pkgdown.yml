@@ -53,6 +53,7 @@ reference:
       - mysterymaps_cartogram_map
       - mysterymaps_catchment_redundancy_map
       - mysterymaps_flow_map
+      - mysterymaps_distance_label
       - mysterymaps_rate_choropleth_map
       - mysterymaps_pathway_small_multiples_map
       - mysterymaps_accessibility_map
@@ -74,6 +75,7 @@ reference:
       - mysterymaps_guard_water_masks
       - mysterymaps_clear_isochrone_cache
       - mysterymaps_geocode
+      - mysterymaps_geocode_qc
       - MYSTERYMAPS_ISOCHRONE_BANDS_MINUTES
 
 articles:

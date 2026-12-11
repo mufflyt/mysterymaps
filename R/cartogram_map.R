@@ -36,10 +36,13 @@
 #' @param hub_lon_var,hub_lat_var `character(1)`: numeric columns in
 #'   `polygons` giving each row's hub longitude/latitude (WGS84).
 #' @param time_var `character(1)`: numeric column, drive time in minutes
-#'   from each polygon to its hub.
+#'   from each polygon to its hub. If it carries a `"distance_method"`
+#'   attribute it must be `"drive_time"`, and the legend title comes from
+#'   [mysterymaps_distance_label()].
 #' @param straight_distance_var `character(1)`: numeric column, straight-line
 #'   distance from each polygon to its hub, in the unit named by
-#'   `distance_unit`.
+#'   `distance_unit`. If it carries a `"distance_method"` attribute it must be
+#'   `"straight_line"`.
 #' @param distance_unit `character(1)`: unit of `straight_distance_var`, one
 #'   of `"miles"` (default) or `"kilometers"`. Only used to label the drive-
 #'   time reference line; the warp math itself is unit-agnostic as long as
@@ -98,6 +101,13 @@ mysterymaps_cartogram_map <- function(polygons,
   req_cols <- c(hub_id_var, hub_lon_var, hub_lat_var, time_var, straight_distance_var)
   checkmate::assert_subset(req_cols, names(polygons))
   checkmate::assert_choice(distance_unit, c("miles", "kilometers"))
+  # The warp is time / straight distance; either column tagged as the other
+  # method would silently invert what the cartogram encodes.
+  fill_label <- mm_distance_legend(polygons[[time_var]], "drive_time",
+                                   "Real Drive Time to Nearest Provider (Minutes)",
+                                   "mysterymaps_cartogram_map")
+  mm_distance_legend(polygons[[straight_distance_var]], "straight_line", NULL,
+                     "mysterymaps_cartogram_map")
   checkmate::assert_numeric(scale_clip, len = 2, sorted = TRUE)
   if (nrow(polygons) == 0L) {
     stop("mysterymaps_cartogram_map(): `polygons` has zero rows.", call. = FALSE)
@@ -205,7 +215,7 @@ mysterymaps_cartogram_map <- function(polygons,
     ggplot2::annotate("text", x = ref_x0, y = ref_df$y[1], vjust = -0.8, hjust = 0,
                       label = sprintf("Approximately %d-%s drive", reference_minutes, "minute"),
                       size = 8, size.unit = "pt", colour = "grey20") +
-    ggplot2::scale_fill_viridis_c(name = "Real Drive Time to Nearest Provider (Minutes)",
+    ggplot2::scale_fill_viridis_c(name = fill_label,
                                   option = "inferno", direction = -1,
                                   guide = ggplot2::guide_colorbar(title.position = "top"))
 

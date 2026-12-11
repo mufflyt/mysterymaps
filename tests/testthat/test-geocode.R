@@ -112,7 +112,9 @@ test_that("unmatched census rows yield NA coordinates without erroring", {
   dir <- withr::local_tempdir()
   mock_census(lat = c(41, NA), lon = c(-101, NA))
 
-  out <- suppressMessages(mysterymaps_geocode(write_addresses(dir, addresses = c("1 A St", "nowhere"))))
+  expect_warning(
+    out <- suppressMessages(mysterymaps_geocode(write_addresses(dir, addresses = c("1 A St", "nowhere")))),
+    "min_match_rate")
   expect_equal(nrow(out), 2L)
   expect_false(is.na(out$latitude[out$address == "1 A St"]))
   expect_true(is.na(out$latitude[out$address == "nowhere"]))
@@ -192,9 +194,9 @@ test_that("REGRESSION: a short response blanks ALL coordinates rather than misal
   mock_ggmap(function(x, ...) data.frame(lat = 40, lon = -100))
   dir <- withr::local_tempdir()
 
-  out <- suppressMessages(
+  expect_warning(out <- suppressMessages(
     mysterymaps_geocode(write_addresses(dir, addresses = c("1 A St", "2 B Ave")),
-                        "key", provider = "google"))
+                        "key", provider = "google")), "0/2")
   expect_true(all(is.na(out$latitude)))
   expect_true(all(is.na(out$longitude)))
 })
@@ -239,9 +241,9 @@ test_that("failed addresses are written to failed_output_path", {
   dir <- withr::local_tempdir()
   failed <- file.path(dir, "failed.csv")
 
-  suppressMessages(
+  expect_warning(suppressMessages(
     mysterymaps_geocode(write_addresses(dir), "key", provider = "google",
-                        failed_output_path = failed))
+                        failed_output_path = failed)), "min_match_rate")
 
   expect_true(file.exists(failed))
   expect_equal(nrow(utils::read.csv(failed)), 1L)
