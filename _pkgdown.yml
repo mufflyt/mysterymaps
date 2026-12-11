@@ -63,6 +63,7 @@ reference:
     contents:
       - mysterymaps_hex_bin_counts
       - mysterymaps_hex_bin_rate
+      - mysterymaps_hex_access_maps
       - mysterymaps_count_points_in_polygons
       - mysterymaps_aggregate_values_to_polygons
 
@@ -82,3 +83,8 @@ articles:
   - title: Getting started
     contents:
       - canonical-functions
+  - title: Geocoding and maps
+    contents:
+      - geocode
+      - geographic-map
+      - map-acceptance-rate
