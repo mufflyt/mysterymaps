@@ -35,6 +35,7 @@ mysterymaps_hrr()
 
 Other geospatial helpers:
 \code{\link[=mysterymaps_calculate_overlap]{mysterymaps_calculate_overlap()}},
-\code{\link[=mysterymaps_geocode]{mysterymaps_geocode()}}
+\code{\link[=mysterymaps_geocode]{mysterymaps_geocode()}},
+\code{\link[=mysterymaps_geocode_qc]{mysterymaps_geocode_qc()}}
 }
 \concept{geospatial helpers}

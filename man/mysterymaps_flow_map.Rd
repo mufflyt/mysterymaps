@@ -29,7 +29,10 @@ mysterymaps_flow_map(
 time, used to colour each route.}
 
 \item{time_label}{\code{character(1)}: full-word legend title for \code{time_var}.
-Default \code{"Driving Time in Minutes"}.}
+Default \code{"Driving Time in Minutes"}. Ignored when \code{routes[[time_var]]}
+carries a \code{"distance_method"} attribute: the title then comes from
+\code{\link[=mysterymaps_distance_label]{mysterymaps_distance_label()}}, and a tag other than \code{"drive_time"} is an
+error (a straight-line distance must not be labelled as drive time).}
 
 \item{origin_points, destination_points}{Optional \code{sf} POINT layers drawn
 on top of the routes (e.g. the target sites and the nearest providers).
@@ -91,6 +94,7 @@ Other mapping:
 \code{\link[=mysterymaps_clear_isochrone_cache]{mysterymaps_clear_isochrone_cache()}},
 \code{\link[=mysterymaps_count_points_in_polygons]{mysterymaps_count_points_in_polygons()}},
 \code{\link[=mysterymaps_create_isochrones]{mysterymaps_create_isochrones()}},
+\code{\link[=mysterymaps_distance_label]{mysterymaps_distance_label()}},
 \code{\link[=mysterymaps_hrr_maps]{mysterymaps_hrr_maps()}},
 \code{\link[=mysterymaps_isochrones_for_df]{mysterymaps_isochrones_for_df()}},
 \code{\link[=mysterymaps_jitter_points]{mysterymaps_jitter_points()}},

@@ -1,5 +1,32 @@
 # mysterymaps (development version)
 
+## New: geocoding quality report
+
+* `mysterymaps_geocode_qc()` reports the match rate (overall and by state)
+  and returns a ledger of every failing row: missing coordinates, swapped or
+  sign-dropped latitude/longitude, points outside the US bounding box (the
+  50 states, DC, Puerto Rico, the US Virgin Islands, Guam, the Northern
+  Marianas and American Samoa, not just the contiguous states), one
+  coordinate shared by many distinct addresses (a centroid fallback), and
+  scores below `min_score`.
+* `mysterymaps_geocode()` attaches that report as `attr(x, "geocode_qc")` and
+  now **warns** when fewer than `min_match_rate` (new argument, default
+  `0.9`) of unique addresses geocode. Previously a low rate was only a
+  message, silenced by `quiet = TRUE`. Unmatched rows are still kept with
+  `NA` coordinates.
+
+## New: distance-method labelling
+
+* `mysterymaps_distance_label()` turns `attr(x, "distance_method")`
+  (`"straight_line"`, `"drive_time"` or `"drive_distance"`) into a legend
+  title such as `"Straight-line distance (miles)"`.
+* `mysterymaps_flow_map()` and `mysterymaps_cartogram_map()` read that
+  attribute from their time column: when present the legend title comes from
+  `mysterymaps_distance_label()`, and a column tagged `"straight_line"` (or
+  `"drive_distance"`) where the map labels drive time is an error. The
+  straight-distance column of the cartogram must likewise not be tagged as
+  drive time. Columns without the attribute behave as before.
+
 ## Changed: Census geocoding now delegates to `mysterycall`
 
 * `mysterymaps_geocode(provider = "census")` (the default) now calls

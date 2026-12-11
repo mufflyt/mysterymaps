@@ -32,11 +32,14 @@ polygon (joined to \code{hub_lon_var}/\code{hub_lat_var}/\code{time_var}/
 \code{polygons} giving each row's hub longitude/latitude (WGS84).}
 
 \item{time_var}{\code{character(1)}: numeric column, drive time in minutes
-from each polygon to its hub.}
+from each polygon to its hub. If it carries a \code{"distance_method"}
+attribute it must be \code{"drive_time"}, and the legend title comes from
+\code{\link[=mysterymaps_distance_label]{mysterymaps_distance_label()}}.}
 
 \item{straight_distance_var}{\code{character(1)}: numeric column, straight-line
 distance from each polygon to its hub, in the unit named by
-\code{distance_unit}.}
+\code{distance_unit}. If it carries a \code{"distance_method"} attribute it must be
+\code{"straight_line"}.}
 
 \item{distance_unit}{\code{character(1)}: unit of \code{straight_distance_var}, one
 of \code{"miles"} (default) or \code{"kilometers"}. Only used to label the drive-
@@ -118,6 +121,7 @@ Other mapping:
 \code{\link[=mysterymaps_clear_isochrone_cache]{mysterymaps_clear_isochrone_cache()}},
 \code{\link[=mysterymaps_count_points_in_polygons]{mysterymaps_count_points_in_polygons()}},
 \code{\link[=mysterymaps_create_isochrones]{mysterymaps_create_isochrones()}},
+\code{\link[=mysterymaps_distance_label]{mysterymaps_distance_label()}},
 \code{\link[=mysterymaps_flow_map]{mysterymaps_flow_map()}},
 \code{\link[=mysterymaps_hrr_maps]{mysterymaps_hrr_maps()}},
 \code{\link[=mysterymaps_isochrones_for_df]{mysterymaps_isochrones_for_df()}},

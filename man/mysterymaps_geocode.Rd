@@ -13,6 +13,7 @@ mysterymaps_geocode(
   failed_output_path = NULL,
   notify = TRUE,
   quiet = getOption("mysterycall.quiet", FALSE),
+  min_match_rate = 0.9,
   tracker = NULL,
   tracker_step = "Geocoding"
 )
@@ -45,6 +46,10 @@ finishes (requires the optional \code{beepr} package). Defaults to \code{TRUE}.}
 \item{quiet}{Logical flag controlling log verbosity. Defaults to the package
 quiet-mode option.}
 
+\item{min_match_rate}{\code{numeric(1)} in \verb{[0, 1]}: a warning is raised when
+the share of unique addresses that geocoded falls below this. Default
+\code{0.9}.}
+
 \item{tracker}{Optional progress tracker created with \code{\link[mysterycall:mysterycall_progress_tracker]{mysterycall_progress_tracker()}}.
 When supplied, the step named by \code{tracker_step} is automatically started and
 marked as complete or failed with an appropriate quality tier.}
@@ -61,6 +66,10 @@ new numeric columns:
 \item{\code{longitude}}{Numeric. Geographic longitude in decimal degrees
 (WGS 84). \code{NA} for addresses that failed geocoding after all retries.}
 }
+The result carries \code{attr(x, "geocode_qc")}, the
+\code{\link[=mysterymaps_geocode_qc]{mysterymaps_geocode_qc()}} report on \code{latitude} / \code{longitude} keyed by
+\code{address}, so unmatched, out-of-range and centroid-fallback rows stay
+visible.
 Side effects: when \code{output_file_path} is non-\code{NULL}, the enriched data
 frame is written as CSV; when \code{failed_output_path} is non-\code{NULL}, rows
 that could not be geocoded are written separately (with a timestamped
@@ -133,6 +142,7 @@ from geocoded coordinates.
 
 Other geospatial helpers:
 \code{\link[=mysterymaps_calculate_overlap]{mysterymaps_calculate_overlap()}},
+\code{\link[=mysterymaps_geocode_qc]{mysterymaps_geocode_qc()}},
 \code{\link[=mysterymaps_hrr]{mysterymaps_hrr()}}
 }
 \concept{geospatial helpers}

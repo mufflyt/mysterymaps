@@ -20,7 +20,10 @@
 #' @param time_var `character(1)`: numeric column in `routes` giving travel
 #'   time, used to colour each route.
 #' @param time_label `character(1)`: full-word legend title for `time_var`.
-#'   Default `"Driving Time in Minutes"`.
+#'   Default `"Driving Time in Minutes"`. Ignored when `routes[[time_var]]`
+#'   carries a `"distance_method"` attribute: the title then comes from
+#'   [mysterymaps_distance_label()], and a tag other than `"drive_time"` is an
+#'   error (a straight-line distance must not be labelled as drive time).
 #' @param origin_points,destination_points Optional `sf` POINT layers drawn
 #'   on top of the routes (e.g. the target sites and the nearest providers).
 #'   `NULL` omits either.
@@ -73,6 +76,9 @@ mysterymaps_flow_map <- function(routes,
   if (nrow(routes) == 0L) {
     stop("mysterymaps_flow_map(): `routes` has zero rows.", call. = FALSE)
   }
+
+  time_label <- mm_distance_legend(routes[[time_var]], "drive_time", time_label,
+                                   "mysterymaps_flow_map")
 
   basemap_p <- sf::st_transform(basemap, crs = crs)
   routes_p <- sf::st_transform(routes, crs = crs)
