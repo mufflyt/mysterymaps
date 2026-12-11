@@ -11,6 +11,8 @@ mysterymaps_rate_choropleth_map(
   numerator_label,
   denominator_label,
   per = 10^5,
+  min_denominator = 1000,
+  suppressed_color = "#9e9e9e",
   title = NULL,
   subtitle = NULL,
   caption = NULL,
@@ -33,6 +35,16 @@ used to build the legend title.}
 
 \item{per}{\code{numeric(1)}: rate denominator scale, e.g. \code{100000} for "per
 100,000". Default \code{100000}.}
+
+\item{min_denominator}{\code{numeric(1)}: polygons with a denominator above 0
+but below this are suppressed (see the section above). Default \code{1000},
+chosen for population denominators: at the default \code{per = 100000} a
+single event in fewer than 1,000 people reads as 100 or more per
+100,000, an order of magnitude above typical specialist densities, so
+one event alone would claim the top class. Set it per study; \code{0}
+disables suppression.}
+
+\item{suppressed_color}{Fill colour for suppressed polygons.}
 
 \item{title, subtitle, caption}{Character labels. \code{NULL} omits.}
 
@@ -94,6 +106,19 @@ right-skewed distribution a log transform was compensating for), and a
 polygon with a zero \emph{denominator} (\code{.mm_rate} is \code{NA}, an undefined rate,
 not a measured one) gets \code{na_color} rather than being folded into the zero
 class.
+}
+
+\section{Small denominators are suppressed, not classified}{
+
+A rate on a tiny denominator is mostly noise: one physician in a county of
+800 people reads as 125 per 100,000, which lands in the top Jenks class and
+drags the class breaks toward it for every other county. Polygons whose
+denominator is positive but below \code{min_denominator} therefore have their
+rate set to \code{NA} before classification, so breaks are computed only on
+reliable rates, and are drawn in \code{suppressed_color} under their own
+"Suppressed (n < k)" legend entry (distinct from the zero-denominator "No
+data" entry). If every polygon is suppressed or undefined the function
+errors rather than drawing an empty map with a meaningless legend.
 }
 
 \examples{

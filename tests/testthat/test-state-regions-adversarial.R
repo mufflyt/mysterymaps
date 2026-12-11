@@ -11,7 +11,7 @@ rendered_regions <- function(p, value_col) {
 test_that("mixed abbreviation and full-name input renders BOTH rows", {
   df <- data.frame(region = c("CO", "Texas"), rate = c(0.5, 0.7),
                    stringsAsFactors = FALSE)
-  p <- mysterymaps_map_acceptance_rate(df, "region", "rate")
+  p <- map_ar(df, "region", "rate")
   hit <- rendered_regions(p, "rate_pct")
   expect_true("colorado" %in% hit)
   expect_true("texas" %in% hit)
@@ -21,7 +21,7 @@ test_that("format detection does not depend on row order", {
   # first row a full name vs first row an abbreviation must give the same map
   for (input in list(c("CO", "Texas"), c("Texas", "CO"))) {
     df <- data.frame(region = input, rate = c(0.5, 0.7), stringsAsFactors = FALSE)
-    p <- mysterymaps_map_acceptance_rate(df, "region", "rate")
+    p <- map_ar(df, "region", "rate")
     hit <- rendered_regions(p, "rate_pct")
     expect_true(all(c("colorado", "texas") %in% hit),
                 info = paste(input, collapse = "/"))
@@ -31,18 +31,18 @@ test_that("format detection does not depend on row order", {
 test_that("lowercase abbreviations render", {
   df <- data.frame(region = c("co", "ny"), rate = c(0.5, 0.6),
                    stringsAsFactors = FALSE)
-  p <- mysterymaps_map_acceptance_rate(df, "region", "rate")
+  p <- map_ar(df, "region", "rate")
   hit <- rendered_regions(p, "rate_pct")
   expect_true(all(c("colorado", "new york") %in% hit))
 })
 
 test_that("District of Columbia renders -- the basemap carries it", {
   df <- data.frame(region = "DC", rate = 0.5, stringsAsFactors = FALSE)
-  p <- mysterymaps_map_acceptance_rate(df, "region", "rate")
+  p <- map_ar(df, "region", "rate")
   expect_true("district of columbia" %in% rendered_regions(p, "rate_pct"))
   df2 <- data.frame(region = "District of Columbia", rate = 0.5,
                     stringsAsFactors = FALSE)
-  p2 <- mysterymaps_map_acceptance_rate(df2, "region", "rate")
+  p2 <- map_ar(df2, "region", "rate")
   expect_true("district of columbia" %in% rendered_regions(p2, "rate_pct"))
 })
 
@@ -50,12 +50,12 @@ test_that("unrecognisable region values error rather than silently dropping", {
   df <- data.frame(region = c("CO", "zz"), rate = c(0.5, 0.6),
                    stringsAsFactors = FALSE)
   expect_error(
-    mysterymaps_map_acceptance_rate(df, "region", "rate"),
+    map_ar(df, "region", "rate"),
     "not recognisable US states"
   )
   # the error names the offender
   err <- tryCatch(
-    mysterymaps_map_acceptance_rate(df, "region", "rate"),
+    map_ar(df, "region", "rate"),
     error = function(e) conditionMessage(e)
   )
   expect_match(err, "zz")
@@ -65,18 +65,18 @@ test_that("Puerto Rico parses but warns it cannot be drawn", {
   df <- data.frame(region = c("PR", "CO"), rate = c(0.5, 0.6),
                    stringsAsFactors = FALSE)
   expect_warning(
-    mysterymaps_map_acceptance_rate(df, "region", "rate"),
+    map_ar(df, "region", "rate"),
     "puerto rico"
   )
   # ... and Colorado still renders alongside
-  p <- suppressWarnings(mysterymaps_map_acceptance_rate(df, "region", "rate"))
+  p <- suppressWarnings(map_ar(df, "region", "rate"))
   expect_true("colorado" %in% rendered_regions(p, "rate_pct"))
 })
 
 test_that("NA rows pass through without error or warning", {
   df <- data.frame(region = c("CO", NA), rate = c(0.5, 0.6),
                    stringsAsFactors = FALSE)
-  expect_silent(p <- mysterymaps_map_acceptance_rate(df, "region", "rate"))
+  expect_silent(p <- map_ar(df, "region", "rate"))
   expect_true("colorado" %in% rendered_regions(p, "rate_pct"))
 })
 

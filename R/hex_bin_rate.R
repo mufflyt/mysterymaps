@@ -51,18 +51,21 @@
 #' @param cellsize `numeric(1)`: hexagon size in the units of `boundary_sf`'s
 #'   CRS (degrees, if left in EPSG:4326). Default `0.3`.
 #' @param min_denominator `numeric(1)`: cells whose interpolated denominator
-#'   falls below this are reported with `rate = NA` rather than a rate --
-#'   a cell with a handful of interpolated residents produces a wild,
-#'   near-meaningless rate (one point in a 40-person cell reads as
-#'   2,500-per-100k). Default `0` (no suppression; set this per study, the
-#'   way [mysterymaps_accessibility_map()]'s caller would set a population
-#'   floor).
+#'   is above 0 but below this are reported with `rate = NA` and
+#'   `suppressed = TRUE` rather than a rate -- a cell with a handful of
+#'   interpolated residents produces a wild, near-meaningless rate (one point
+#'   in a 40-person cell reads as 2,500-per-100k). Default `1000`, the same
+#'   population floor as [mysterymaps_rate_choropleth_map()]; `0` disables
+#'   suppression. Set it per study.
 #' @param value_col `character(1)`: name of the output rate column. Default
 #'   `"rate"`.
 #'
 #' @return An `sf` of every hex cell in the grid, carrying `count` (integer,
 #'   numerator), `denominator` (numeric, interpolated), and `value_col`
-#'   (numeric, `NA` where `denominator < min_denominator`).
+#'   (numeric, `NA` where `denominator < min_denominator`), and `suppressed`
+#'   (logical, `TRUE` where the denominator is positive but below
+#'   `min_denominator`, so a suppressed `NA` can be told apart from an
+#'   undefined zero-denominator `NA`).
 #' @seealso [mysterymaps_hex_bin_counts()] for a plain count with no
 #'   denominator; [mysterymaps_jenks_zero_scale()] to colour the result.
 #' @family geospatial
@@ -88,7 +91,7 @@ mysterymaps_hex_bin_rate <- function(boundary_sf,
                                      denominator_col,
                                      per = 1,
                                      cellsize = 0.3,
-                                     min_denominator = 0,
+                                     min_denominator = 1000,
                                      value_col = "rate") {
   if (!requireNamespace("sf", quietly = TRUE)) {
     stop("mysterymaps_hex_bin_rate() needs the 'sf' package, which is a ",
@@ -168,6 +171,7 @@ mysterymaps_hex_bin_rate <- function(boundary_sf,
     out$denominator > 0 & out$denominator >= min_denominator,
     out$count / out$denominator * per,
     NA_real_)
+  out$suppressed <- out$denominator > 0 & out$denominator < min_denominator
 
-  out[, c("grid_id", "count", "denominator", value_col)]
+  out[, c("grid_id", "count", "denominator", value_col, "suppressed")]
 }

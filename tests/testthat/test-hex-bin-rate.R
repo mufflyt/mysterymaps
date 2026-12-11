@@ -38,7 +38,8 @@ test_that("REGRESSION: a zero-count cell with real population gets rate 0, not N
       crs = 4326))
 
   out <- suppressWarnings(mysterymaps_hex_bin_rate(
-    boundary_sf, points_sf, denominator_sf, "population", cellsize = 0.5))
+    boundary_sf, points_sf, denominator_sf, "population", cellsize = 0.5,
+    min_denominator = 0))
 
   zero_count_cells <- out[out$count == 0 & out$denominator > 0.1, ]
   expect_gt(nrow(zero_count_cells), 0L)
@@ -60,7 +61,8 @@ test_that("min_denominator suppresses a rate for sparsely-populated cells", {
       crs = 4326))
 
   out_no_floor <- suppressWarnings(mysterymaps_hex_bin_rate(
-    boundary_sf, points_sf, denominator_sf, "population", cellsize = 0.5))
+    boundary_sf, points_sf, denominator_sf, "population", cellsize = 0.5,
+    min_denominator = 0))
   out_floored <- suppressWarnings(mysterymaps_hex_bin_rate(
     boundary_sf, points_sf, denominator_sf, "population", cellsize = 0.5,
     min_denominator = 100))
@@ -90,7 +92,8 @@ test_that("REGRESSION: a zero denominator is NA, not NaN, even with no floor set
       crs = 4326))
 
   out <- suppressWarnings(mysterymaps_hex_bin_rate(
-    boundary_sf, points_sf, denominator_sf, "population", cellsize = 0.5))
+    boundary_sf, points_sf, denominator_sf, "population", cellsize = 0.5,
+    min_denominator = 0))
   zero_denom <- out[out$denominator == 0, ]
   expect_gt(nrow(zero_denom), 0L)
   expect_true(all(is.na(zero_denom$rate)))

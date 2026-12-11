@@ -11,7 +11,7 @@ mysterymaps_hex_bin_rate(
   denominator_col,
   per = 1,
   cellsize = 0.3,
-  min_denominator = 0,
+  min_denominator = 1000,
   value_col = "rate"
 )
 }
@@ -35,12 +35,12 @@ to interpolate (e.g. \code{"female_pop"}).}
 CRS (degrees, if left in EPSG:4326). Default \code{0.3}.}
 
 \item{min_denominator}{\code{numeric(1)}: cells whose interpolated denominator
-falls below this are reported with \code{rate = NA} rather than a rate --
-a cell with a handful of interpolated residents produces a wild,
-near-meaningless rate (one point in a 40-person cell reads as
-2,500-per-100k). Default \code{0} (no suppression; set this per study, the
-way \code{\link[=mysterymaps_accessibility_map]{mysterymaps_accessibility_map()}}'s caller would set a population
-floor).}
+is above 0 but below this are reported with \code{rate = NA} and
+\code{suppressed = TRUE} rather than a rate -- a cell with a handful of
+interpolated residents produces a wild, near-meaningless rate (one point
+in a 40-person cell reads as 2,500-per-100k). Default \code{1000}, the same
+population floor as \code{\link[=mysterymaps_rate_choropleth_map]{mysterymaps_rate_choropleth_map()}}; \code{0} disables
+suppression. Set it per study.}
 
 \item{value_col}{\code{character(1)}: name of the output rate column. Default
 \code{"rate"}.}
@@ -48,7 +48,10 @@ floor).}
 \value{
 An \code{sf} of every hex cell in the grid, carrying \code{count} (integer,
 numerator), \code{denominator} (numeric, interpolated), and \code{value_col}
-(numeric, \code{NA} where \code{denominator < min_denominator}).
+(numeric, \code{NA} where \code{denominator < min_denominator}), and \code{suppressed}
+(logical, \code{TRUE} where the denominator is positive but below
+\code{min_denominator}, so a suppressed \code{NA} can be told apart from an
+undefined zero-denominator \code{NA}).
 }
 \description{
 Builds a hexagonal grid over \code{boundary_sf}, counts \code{points_sf} per cell

@@ -8,8 +8,8 @@ NULL
 #' Draws a choropleth map of appointment acceptance rates using base-R map
 #' data (no external spatial packages required for state-level maps).
 #'
-#' @param data A data frame with at least two columns: `region_col` and
-#'   `rate_col`.
+#' @param data A data frame with at least three columns: `region_col`,
+#'   `rate_col`, and `n_col`.
 #' @param region_col Character scalar. Name of the column that identifies
 #'   regions. For `region_type = "state"` this can be full state names
 #'   (e.g. `"Colorado"`) or standard two-letter abbreviations (e.g. `"CO"`),
@@ -22,6 +22,21 @@ NULL
 #' @param rate_col Character scalar. Name of a numeric column with acceptance
 #'   rates between 0 and 1 (a character or factor column is an error).
 #'   Values are multiplied by 100 for display.
+#' @param n_col Character scalar, required. Name of a numeric column giving
+#'   the denominator behind each rate (e.g. the number of calls placed in that
+#'   state). A rate without its n cannot be judged for reliability, so a
+#'   missing `n_col` is an error. A state with `n` of 0 or `NA` has an
+#'   undefined rate and is drawn as no data.
+#' @param min_n Numeric scalar. States with `0 < n < min_n` are suppressed:
+#'   their rate is excluded from the colour scale (so it cannot stretch the
+#'   gradient or the Jenks breaks) and they are drawn in `suppressed_color`
+#'   under a "Suppressed (n < min_n)" legend entry. Default `20`: at n = 20 the
+#'   95% confidence interval of a proportion near 50% is about +/- 22
+#'   percentage points, already wider than most between-state differences.
+#'   `0` disables suppression. If every mapped state is suppressed or
+#'   undefined, the function errors rather than drawing an empty map.
+#' @param suppressed_color Character scalar. Fill colour for suppressed
+#'   states. Default `"#9e9e9e"`.
 #' @param region_type Character scalar. Either `"state"` (default) or `"hrr"`.
 #'   `"hrr"` immediately raises an error with instructions to use the sf-based
 #'   workflow.
@@ -73,19 +88,25 @@ NULL
 #' set.seed(7)
 #' df <- data.frame(
 #'   state = c("Colorado", "California", "Texas", "New York", "Florida"),
-#'   rate  = c(0.55, 0.72, 0.48, 0.63, 0.81)
+#'   rate  = c(0.55, 0.72, 0.48, 0.63, 0.81),
+#'   n     = c(40, 60, 12, 50, 45)
 #' )
-#' mysterymaps_map_acceptance_rate(df, region_col = "state", rate_col = "rate")
+#' # Texas (n = 12) is drawn as suppressed rather than shaded.
+#' mysterymaps_map_acceptance_rate(df, region_col = "state", rate_col = "rate",
+#'                                 n_col = "n")
 #'
 #' # zero_aware = TRUE: a measured-0% state gets its own colour, not the dark
 #' # end of the same gradient as a merely low rate.
 #' zero_df <- data.frame(state = c("Colorado", "California", "Texas"),
-#'                       rate = c(0, 0.72, 0.48))
+#'                       rate = c(0, 0.72, 0.48), n = c(30, 30, 30))
 #' mysterymaps_map_acceptance_rate(zero_df, region_col = "state", rate_col = "rate",
-#'                                 zero_aware = TRUE)
+#'                                 n_col = "n", zero_aware = TRUE)
 mysterymaps_map_acceptance_rate <- function(data,
                                              region_col,
                                              rate_col,
+                                             n_col,
+                                             min_n        = 20,
+                                             suppressed_color = "#9e9e9e",
                                              region_type  = c("state", "hrr"),
                                              palette      = "viridis",
                                              title        = "Appointment Acceptance Rate (%)",
@@ -140,14 +161,34 @@ mysterymaps_map_acceptance_rate <- function(data,
   if (!rate_col %in% names(data)) {
     stop(sprintf("Column '%s' not found in `data`.", rate_col), call. = FALSE)
   }
+  if (missing(n_col)) {
+    stop("`n_col` is required: name the column holding each state's denominator ",
+         "(e.g. calls placed). A rate without its n cannot be checked for ",
+         "reliability, and tiny-n states would otherwise fill the extreme colours.",
+         call. = FALSE)
+  }
+  checkmate::assert_string(n_col)
+  if (!n_col %in% names(data)) {
+    stop(sprintf("Column '%s' (n_col) not found in `data`.", n_col), call. = FALSE)
+  }
+  if (!is.numeric(data[[n_col]])) {
+    stop(sprintf("Column '%s' must be numeric, not %s.", n_col,
+                 class(data[[n_col]])[[1L]]), call. = FALSE)
+  }
+  if (any(data[[n_col]] < 0, na.rm = TRUE)) {
+    stop(sprintf("Column '%s' has negative values; n is a count.", n_col),
+         call. = FALSE)
+  }
+  checkmate::assert_number(min_n, lower = 0, finite = TRUE)
+  checkmate::assert_string(suppressed_color)
   mm_validate_zero_aware_args(zero_aware, k, digits, zero_color)
   if (zero_aware && !is.null(limits)) {
     warning("`limits` is ignored when `zero_aware = TRUE`.", call. = FALSE)
   }
 
   # ---- Prepare working copy --------------------------------------------------
-  work        <- data[, c(region_col, rate_col), drop = FALSE]
-  names(work) <- c("region_raw", "rate_raw")
+  work        <- data[, c(region_col, rate_col, n_col), drop = FALSE]
+  names(work) <- c("region_raw", "rate_raw", "n")
 
   # ---- Normalise regions to lowercase full names ------------------------------
   # Delegated to the shared SSOT-backed helper: the first-row heuristic that
@@ -167,7 +208,9 @@ mysterymaps_map_acceptance_rate <- function(data,
       "%d state(s) appear in more than one row (one rate per state expected): %s",
       length(dup), paste(utils::head(dup, 10L), collapse = ", ")), call. = FALSE)
   }
-  work$rate_pct    <- work$rate_raw * 100
+  # n of 0 or NA: the rate is undefined, not small-sample, so it is no data.
+  work$rate_pct    <- ifelse(work$n > 0, work$rate_raw * 100, NA_real_)
+  work$suppressed  <- work$n > 0 & work$n < min_n
 
   # ---- Fetch state map data --------------------------------------------------
   map_df <- ggplot2::map_data("state")
@@ -181,11 +224,13 @@ mysterymaps_map_acceptance_rate <- function(data,
   merged <- merged[order(merged$group, merged$order), ]
 
   # ---- Build plot ------------------------------------------------------------
+  merged$suppressed <- merged$suppressed %in% TRUE
   if (zero_aware) {
-    sc <- mysterymaps_jenks_zero_scale(
-      merged$rate_pct, k = k, digits = digits, zero_col = zero_color, na_col = na_color,
+    sc <- mm_suppressed_scale(
+      merged$rate_pct, merged$suppressed, min_n, suppressed_color,
+      k = k, digits = digits, zero_col = zero_color, na_col = na_color,
       palette = function(kk) viridisLite::viridis(kk, option = palette))
-    merged$.mm_fill_color <- sc$color(merged$rate_pct)
+    merged$.mm_fill_color <- sc$fill
     p <- ggplot2::ggplot(merged,
            ggplot2::aes(x = long, y = lat, group = group, fill = .mm_fill_color)) +
       ggplot2::geom_polygon(color = "white", linewidth = 0.2) +
@@ -196,6 +241,14 @@ mysterymaps_map_acceptance_rate <- function(data,
       ggplot2::theme_void() +
       ggplot2::labs(title = title)
   } else {
+    if (any(merged$suppressed) && !any(is.finite(merged$rate_pct[!merged$suppressed]))) {
+      stop(sprintf(paste0(
+        "every mapped state is suppressed (n below min_n = %s) or undefined, ",
+        "so there is nothing reliable to shade. Lower `min_n` (0 disables ",
+        "suppression)."), format(min_n)), call. = FALSE)
+    }
+    # Suppressed rates leave the continuous scale so they cannot stretch it.
+    merged$rate_pct[merged$suppressed] <- NA_real_
     p <- ggplot2::ggplot(merged,
            ggplot2::aes(x = long, y = lat, group = group, fill = rate_pct)) +
       ggplot2::geom_polygon(color = "white", linewidth = 0.2) +
@@ -208,6 +261,21 @@ mysterymaps_map_acceptance_rate <- function(data,
       ) +
       ggplot2::theme_void() +
       ggplot2::labs(title = title)
+    if (any(merged$suppressed)) {
+      # A second, discrete legend for suppressed states: the colour aesthetic
+      # carries the key, since fill is already the continuous scale.
+      supp_lab <- mm_suppressed_label(min_n)
+      supp_df <- merged[merged$suppressed, , drop = FALSE]
+      supp_df$.mm_supp_lab <- supp_lab
+      p <- p +
+        ggplot2::geom_polygon(
+          data = supp_df, ggplot2::aes(colour = .data$.mm_supp_lab),
+          fill = suppressed_color, linewidth = 0.2) +
+        ggplot2::scale_colour_manual(
+          name = NULL, values = stats::setNames("white", supp_lab),
+          guide = ggplot2::guide_legend(
+            override.aes = list(fill = suppressed_color)))
+    }
   }
 
   # ---- Optional save ---------------------------------------------------------

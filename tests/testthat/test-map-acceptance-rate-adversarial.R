@@ -3,7 +3,7 @@
 
 mar <- function(region, rate, ...) {
   df <- data.frame(region = region, rate = rate, stringsAsFactors = FALSE)
-  suppressWarnings(mysterymaps_map_acceptance_rate(df, "region", "rate", ...))
+  suppressWarnings(map_ar(df, "region", "rate", ...))
 }
 pct_of <- function(p, region) {
   r <- unique(p$data$rate_pct[p$data$region == region])
@@ -51,7 +51,7 @@ test_that("Puerto Rico, territories, Alaska and Hawaii warn by name", {
                 AK = "alaska", HI = "hawaii")
   for (ab in names(expected)) {
     df <- data.frame(region = c(ab, "CO"), rate = c(0.9, 0.3))
-    expect_warning(mysterymaps_map_acceptance_rate(df, "region", "rate"),
+    expect_warning(map_ar(df, "region", "rate"),
                    expected[[ab]], fixed = TRUE)
     p <- mar(c(ab, "CO"), c(0.9, 0.3))
     expect_equal(pct_of(p, "colorado"), 30, info = ab)
@@ -91,7 +91,7 @@ test_that("zero-row input is refused instead of drawing an empty map", {
 
 test_that("a factor region column behaves like character", {
   df <- data.frame(region = factor(c("dc", "CO")), rate = c(0.5, 0.25))
-  p <- mysterymaps_map_acceptance_rate(df, "region", "rate")
+  p <- map_ar(df, "region", "rate")
   expect_equal(pct_of(p, "district of columbia"), 50)
   expect_equal(pct_of(p, "colorado"), 25)
 })
@@ -99,19 +99,19 @@ test_that("a factor region column behaves like character", {
 test_that("character, factor and logical rate columns are refused by name", {
   for (r in list(c("0.5", "0.2"), factor(c("0.5", "0.2")), c(TRUE, FALSE))) {
     df <- data.frame(region = c("CO", "NY"), rate = r)
-    expect_error(mysterymaps_map_acceptance_rate(df, "region", "rate"),
+    expect_error(map_ar(df, "region", "rate"),
                  "Column 'rate' must be numeric")
   }
 })
 
 test_that("bad column arguments error clearly", {
   df <- data.frame(region = "CO", rate = 0.5)
-  expect_error(mysterymaps_map_acceptance_rate(df, "nope", "rate"), "Column 'nope' not found")
-  expect_error(mysterymaps_map_acceptance_rate(df, "region", "nope"), "Column 'nope' not found")
-  expect_error(mysterymaps_map_acceptance_rate(df, NULL, "rate"), "region_col")
-  expect_error(mysterymaps_map_acceptance_rate(df, c("region", "rate"), "rate"), "region_col")
-  expect_error(mysterymaps_map_acceptance_rate(df, "region", 2), "rate_col")
-  expect_error(mysterymaps_map_acceptance_rate("CO", "region", "rate"), "must be a data frame")
-  expect_error(mysterymaps_map_acceptance_rate(df, "region", "rate", region_type = "hrr"),
+  expect_error(map_ar(df, "nope", "rate"), "Column 'nope' not found")
+  expect_error(map_ar(df, "region", "nope"), "Column 'nope' not found")
+  expect_error(map_ar(df, NULL, "rate"), "region_col")
+  expect_error(map_ar(df, c("region", "rate"), "rate"), "region_col")
+  expect_error(map_ar(df, "region", 2), "rate_col")
+  expect_error(map_ar("CO", "region", "rate"), "must be a data frame")
+  expect_error(map_ar(df, "region", "rate", region_type = "hrr"),
                "HRR maps require an sf object")
 })

@@ -8,6 +8,9 @@ mysterymaps_map_acceptance_rate(
   data,
   region_col,
   rate_col,
+  n_col,
+  min_n = 20,
+  suppressed_color = "#9e9e9e",
   region_type = c("state", "hrr"),
   palette = "viridis",
   title = "Appointment Acceptance Rate (\%)",
@@ -25,8 +28,8 @@ mysterymaps_map_acceptance_rate(
 )
 }
 \arguments{
-\item{data}{A data frame with at least two columns: \code{region_col} and
-\code{rate_col}.}
+\item{data}{A data frame with at least three columns: \code{region_col},
+\code{rate_col}, and \code{n_col}.}
 
 \item{region_col}{Character scalar. Name of the column that identifies
 regions. For \code{region_type = "state"} this can be full state names
@@ -41,6 +44,24 @@ ignored.}
 \item{rate_col}{Character scalar. Name of a numeric column with acceptance
 rates between 0 and 1 (a character or factor column is an error).
 Values are multiplied by 100 for display.}
+
+\item{n_col}{Character scalar, required. Name of a numeric column giving
+the denominator behind each rate (e.g. the number of calls placed in that
+state). A rate without its n cannot be judged for reliability, so a
+missing \code{n_col} is an error. A state with \code{n} of 0 or \code{NA} has an
+undefined rate and is drawn as no data.}
+
+\item{min_n}{Numeric scalar. States with \verb{0 < n < min_n} are suppressed:
+their rate is excluded from the colour scale (so it cannot stretch the
+gradient or the Jenks breaks) and they are drawn in \code{suppressed_color}
+under a "Suppressed (n < min_n)" legend entry. Default \code{20}: at n = 20 the
+95\% confidence interval of a proportion near 50\% is about +/- 22
+percentage points, already wider than most between-state differences.
+\code{0} disables suppression. If every mapped state is suppressed or
+undefined, the function errors rather than drawing an empty map.}
+
+\item{suppressed_color}{Character scalar. Fill colour for suppressed
+states. Default \code{"#9e9e9e"}.}
 
 \item{region_type}{Character scalar. Either \code{"state"} (default) or \code{"hrr"}.
 \code{"hrr"} immediately raises an error with instructions to use the sf-based
@@ -106,16 +127,19 @@ data (no external spatial packages required for state-level maps).
 set.seed(7)
 df <- data.frame(
   state = c("Colorado", "California", "Texas", "New York", "Florida"),
-  rate  = c(0.55, 0.72, 0.48, 0.63, 0.81)
+  rate  = c(0.55, 0.72, 0.48, 0.63, 0.81),
+  n     = c(40, 60, 12, 50, 45)
 )
-mysterymaps_map_acceptance_rate(df, region_col = "state", rate_col = "rate")
+# Texas (n = 12) is drawn as suppressed rather than shaded.
+mysterymaps_map_acceptance_rate(df, region_col = "state", rate_col = "rate",
+                                n_col = "n")
 
 # zero_aware = TRUE: a measured-0\% state gets its own colour, not the dark
 # end of the same gradient as a merely low rate.
 zero_df <- data.frame(state = c("Colorado", "California", "Texas"),
-                      rate = c(0, 0.72, 0.48))
+                      rate = c(0, 0.72, 0.48), n = c(30, 30, 30))
 mysterymaps_map_acceptance_rate(zero_df, region_col = "state", rate_col = "rate",
-                                zero_aware = TRUE)
+                                n_col = "n", zero_aware = TRUE)
 \dontshow{\}) # examplesIf}
 }
 \seealso{
