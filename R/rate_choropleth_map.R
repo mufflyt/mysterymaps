@@ -38,6 +38,17 @@
 #' not a measured one) gets `na_color` rather than being folded into the zero
 #' class.
 #'
+#' @section Small denominators are suppressed, not classified:
+#' A rate on a tiny denominator is mostly noise: one physician in a county of
+#' 800 people reads as 125 per 100,000, which lands in the top Jenks class and
+#' drags the class breaks toward it for every other county. Polygons whose
+#' denominator is positive but below `min_denominator` therefore have their
+#' rate set to `NA` before classification, so breaks are computed only on
+#' reliable rates, and are drawn in `suppressed_color` under their own
+#' "Suppressed (n < k)" legend entry (distinct from the zero-denominator "No
+#' data" entry). If every polygon is suppressed or undefined the function
+#' errors rather than drawing an empty map with a meaningless legend.
+#'
 #' @param polygons `sf` polygon layer.
 #' @param numerator_var,denominator_var `character(1)`: numeric columns in
 #'   `polygons`.
@@ -45,6 +56,14 @@
 #'   used to build the legend title.
 #' @param per `numeric(1)`: rate denominator scale, e.g. `100000` for "per
 #'   100,000". Default `100000`.
+#' @param min_denominator `numeric(1)`: polygons with a denominator above 0
+#'   but below this are suppressed (see the section above). Default `1000`,
+#'   chosen for population denominators: at the default `per = 100000` a
+#'   single event in fewer than 1,000 people reads as 100 or more per
+#'   100,000, an order of magnitude above typical specialist densities, so
+#'   one event alone would claim the top class. Set it per study; `0`
+#'   disables suppression.
+#' @param suppressed_color Fill colour for suppressed polygons.
 #' @param title,subtitle,caption Character labels. `NULL` omits.
 #' @param k `integer(1)`: target number of Jenks classes for the positive
 #'   rates, passed to [mysterymaps_jenks_zero_scale()]. Default `6`.
@@ -80,6 +99,8 @@ mysterymaps_rate_choropleth_map <- function(polygons,
                                             numerator_label,
                                             denominator_label,
                                             per = 10^5,
+                                            min_denominator = 1000,
+                                            suppressed_color = "#9e9e9e",
                                             title = NULL,
                                             subtitle = NULL,
                                             caption = NULL,
@@ -110,6 +131,8 @@ mysterymaps_rate_choropleth_map <- function(polygons,
          "meant to be 100, 1000, or 100000 (\"per 100,000\"), not a literal zero.",
          call. = FALSE)
   }
+  checkmate::assert_number(min_denominator, lower = 0, finite = TRUE)
+  checkmate::assert_string(suppressed_color)
   checkmate::assert_int(k, lower = 1L)
   checkmate::assert_int(digits, lower = 0L)
   if (nrow(polygons) == 0L) {
@@ -120,17 +143,19 @@ mysterymaps_rate_choropleth_map <- function(polygons,
   denom <- polygons[[denominator_var]]
   rate <- ifelse(denom > 0, polygons[[numerator_var]] / denom * per, NA_real_)
   polygons$.mm_rate <- rate
+  polygons$.mm_suppressed <- denom > 0 & denom < min_denominator
 
   polygons_p <- sf::st_transform(polygons, crs = crs)
 
   per_fmt <- format(per, big.mark = ",", scientific = FALSE)
   legend_title <- sprintf("%s per %s\n%s", numerator_label, per_fmt, denominator_label)
 
-  sc <- mysterymaps_jenks_zero_scale(
-    polygons_p$.mm_rate, k = k, digits = digits,
+  sc <- mm_suppressed_scale(
+    polygons_p$.mm_rate, polygons_p$.mm_suppressed, min_denominator,
+    suppressed_color, k = k, digits = digits,
     zero_col = zero_color, na_col = na_color,
     palette = function(kk) viridisLite::viridis(kk, option = viridis_option))
-  polygons_p$.mm_fill_color <- sc$color(polygons_p$.mm_rate)
+  polygons_p$.mm_fill_color <- sc$fill
 
   ggplot2::ggplot() +
     ggplot2::geom_sf(data = polygons_p, mapping = ggplot2::aes(fill = .data$.mm_fill_color),

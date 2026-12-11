@@ -159,7 +159,7 @@ test_that("regression-mapproj-fails-early", {
     mysterymaps_geographic_map(data.frame(state = "CO", offered = 1)),
     "mapproj")
   expect_error(
-    mysterymaps_map_acceptance_rate(data.frame(state = "Colorado", rate = 0.5),
+    map_ar(data.frame(state = "Colorado", rate = 0.5),
                                     "state", "rate"),
     "mapproj")
 })
@@ -179,7 +179,7 @@ test_that("regression-map-actually-renders", {
   ggplot2::ggsave(f1, p1, width = 5, height = 4, dpi = 72)
   expect_gt(file.size(f1), 0)
 
-  p2 <- mysterymaps_map_acceptance_rate(
+  p2 <- map_ar(
     data.frame(state = c("Colorado", "California"), rate = c(0.55, 0.72)),
     "state", "rate")
   f2 <- file.path(dir, "acceptance.png")
