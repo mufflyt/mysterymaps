@@ -24,8 +24,8 @@
   attribute from their time column: when present the legend title comes from
   `mysterymaps_distance_label()`, and a column tagged `"straight_line"` (or
   `"drive_distance"`) where the map labels drive time is an error. The
-  cartogram's straight-distance column must likewise not be tagged as drive
-  time. Untagged columns behave as before.
+  straight-distance column of the cartogram must likewise not be tagged as
+  drive time. Columns without the attribute behave as before.
 
 ## Changed: Census geocoding now delegates to `mysterycall`
 
