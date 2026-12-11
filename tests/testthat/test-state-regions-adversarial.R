@@ -92,6 +92,18 @@ test_that("geographic_map shares the fix: mixed formats both aggregate", {
   expect_true(all(c("colorado", "texas") %in% hit))
 })
 
+test_that("REGRESSION: geographic_map keeps DC (base state.abb has no DC)", {
+  # datasets::state.abb / state.name have 50 entries and no DC, so a lookup
+  # through them silently turned DC rows into no-data. The basemap has DC.
+  for (dc in c("DC", "dc", "District of Columbia")) {
+    df <- data.frame(state = c(dc, "CO"), outcome = c(0.9, 0.4),
+                     stringsAsFactors = FALSE)
+    g <- suppressWarnings(mysterymaps_geographic_map(df, "state", "outcome"))
+    dc_rate <- unique(g$data$rate[g$data$region == "district of columbia"])
+    expect_equal(dc_rate, 0.9, info = dc)
+  }
+})
+
 test_that("geographic_map errors on garbage states", {
   skip_if_not(exists("mysterymaps_geographic_map"))
   df <- data.frame(state = c("CO", "xx"), outcome = c(0.4, 0.6),

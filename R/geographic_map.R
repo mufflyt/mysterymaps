@@ -11,12 +11,14 @@ NULL
 #' already containing rates (0-1) are used directly.
 #'
 #' @section State identifier format:
-#' The function detects whether `state_col` contains abbreviations or full
-#' names by sampling the first non-missing value. When the value is two
-#' characters or fewer it is treated as an abbreviation and looked up in
-#' [datasets::state.abb] / [datasets::state.name]. Longer values are lower-cased
-#' and joined directly to the map polygon data. DC and US territories are not
-#' present in the built-in datasets and will appear as no-data states.
+#' Each row is normalised independently through
+#' [mufflyaccess::standardize_state_name()], so abbreviations (any case), full
+#' names and mixed columns all work. The District of Columbia (`"DC"` or
+#' `"District of Columbia"`) is a mapped region. Puerto Rico and other
+#' territories are recognised but the `maps` state basemap cannot draw them,
+#' so they are dropped with a warning naming them; Alaska and Hawaii are
+#' handled by `include_alaska_hawaii`. Values that are not a US state at all
+#' are an error.
 #'
 #' @section Outcome aggregation:
 #' When every non-missing value in `outcome_col` is exactly 0 or 1, the column
@@ -237,8 +239,9 @@ mysterymaps_geographic_map <- function(data,
   # first row's format. The Alaska/Hawaii toggle is applied to the RAW input
   # first so the deliberate filter does not also trigger the basemap warning.
   if (!include_alaska_hawaii) {
-    is_ak_hi <- (toupper(state_raw) %in% c("AK", "HI")) |
-                (tolower(state_raw) %in% c("alaska", "hawaii"))
+    # Match on the SSOT abbreviation so " AK " or "alaska" are filtered too.
+    is_ak_hi <- mufflyaccess::standardize_state_name(state_raw, output = "abbr") %in%
+      c("AK", "HI")
     keep        <- !is_ak_hi | is.na(state_raw)
     state_raw   <- state_raw[keep]
     outcome_raw <- outcome_raw[keep]

@@ -1,0 +1,73 @@
+---
+title: "Pre-computed state rates with mysterymaps_map_acceptance_rate()"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Pre-computed state rates with mysterymaps_map_acceptance_rate()}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 4.5,
+  eval = all(vapply(c("ggplot2", "maps", "mapproj"),
+                    requireNamespace, logical(1), quietly = TRUE))
+)
+```
+
+## The problem
+
+Sometimes the per-state acceptance rate already exists: it came out of a
+model, a published table, or a summary someone else made. What is needed is
+a map of exactly those numbers, one per state, with no further averaging.
+`mysterymaps_map_acceptance_rate()` takes one row per state and draws it as a
+percentage choropleth.
+
+## An offline example
+
+```{r}
+library(mysterymaps)
+state_rates <- data.frame(
+  state = c("Colorado", "TX", "ny", "DC", "California", "FL", "WA", "GA"),
+  rate  = c(0.62, 0.41, 0.55, 0.70, 0.48, 0.35, 0.66, 0.0)
+)
+p <- mysterymaps_map_acceptance_rate(state_rates, region_col = "state",
+                                     rate_col = "rate")
+p
+```
+
+## How to read the output
+
+The value drawn is `rate * 100`, stored in `rate_pct` on the returned plot's
+data:
+
+```{r}
+drawn <- unique(p$data[!is.na(p$data$rate_pct), c("region", "rate_pct")])
+drawn[order(drawn$region), ]
+```
+
+Georgia's `0` is a real zero and is coloured as the bottom of the scale;
+states not in the input are grey (`na_color`). For a map where zero gets its
+own colour class, use `zero_aware = TRUE`.
+
+## Pitfalls
+
+* **One row per state.** `"CO"` and `"Colorado"` are the same state. Two rows
+  for one state are an error naming the state, because merging both onto the
+  polygon would draw it twice with conflicting fills. If you have call-level
+  0/1 data, use `mysterymaps_geographic_map()`, which aggregates.
+
+```{r}
+dup <- data.frame(state = c("CO", "Colorado"), rate = c(0.5, 0.6))
+tryCatch(mysterymaps_map_acceptance_rate(dup, "state", "rate"),
+         error = conditionMessage)
+```
+
+* **Rates must be numeric.** A character or factor column (for example one
+  read from a spreadsheet with a stray `"n/a"`) is an error, not a silent
+  `NA` map.
+* **DC is drawn; territories are not.** DC has a polygon. Puerto Rico, the
+  other territories, Alaska and Hawaii parse correctly but are not on the
+  basemap, so they produce a warning naming them.
+* **Missing regions are ignored.** A row with `NA` or `""` as the state
+  contributes nothing.

@@ -30,10 +30,17 @@ mysterymaps_map_acceptance_rate(
 
 \item{region_col}{Character scalar. Name of the column that identifies
 regions. For \code{region_type = "state"} this can be full state names
-(e.g. \code{"Colorado"}) or standard two-letter abbreviations (e.g. \code{"CO"}).}
+(e.g. \code{"Colorado"}) or standard two-letter abbreviations (e.g. \code{"CO"}),
+normalised with \code{\link[mufflyaccess:standardize_state_name]{mufflyaccess::standardize_state_name()}}. DC is mapped;
+Puerto Rico, other territories, Alaska and Hawaii are not on the state
+basemap and are dropped with a warning; non-state values are an error.
+Each state may appear in only one row (\code{"CO"} and \code{"Colorado"} count as
+the same state); duplicates are an error. Rows with a missing region are
+ignored.}
 
 \item{rate_col}{Character scalar. Name of a numeric column with acceptance
-rates between 0 and 1. Values are multiplied by 100 for display.}
+rates between 0 and 1 (a character or factor column is an error).
+Values are multiplied by 100 for display.}
 
 \item{region_type}{Character scalar. Either \code{"state"} (default) or \code{"hrr"}.
 \code{"hrr"} immediately raises an error with instructions to use the sf-based
